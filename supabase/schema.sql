@@ -5,7 +5,7 @@ create table if not exists public.admins (
 );
 create table if not exists public.families (
   id uuid primary key default gen_random_uuid(),
-  code text not null unique check (code ~ '^[0-9]{6}$'),
+  code text not null unique check (code ~ '^[A-HJKMNP-Z2-9]{8}$'),
   label text not null check (length(label) between 1 and 40),
   revoked boolean not null default false,
   created_at timestamptz not null default now()
@@ -85,7 +85,8 @@ create trigger admins_no_anonymous before insert or update on public.admins
   for each row execute function public.reject_anonymous_admin();
 
 -- 가정 코드 등록. 실패 기록이 남아야 하므로 예외 대신 상태 문자열을 돌려준다.
--- 15분 기준 계정당 실패 5회, 1시간 기준 IP당 20회 / 전체 100회 제한.
+-- 15분 기준 계정당 실패 5회, 1시간 기준 IP당 20회 제한. 남의 로그인을 막을 수 있는 전체 제한은 두지 않는다.
+-- (8자리, 31종 문자라 추측으로 맞히는 것은 현실적으로 불가능하다)
 create or replace function public.redeem_code(p_code text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -93,22 +94,22 @@ declare
   v_headers json := nullif(current_setting('request.headers', true), '')::json;
   v_ip text := coalesce(v_headers ->> 'cf-connecting-ip', 'unknown');
   v_family uuid;
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[[:space:]-]', '', 'g'));
 begin
   if v_uid is null then
     raise exception 'not authenticated';
   end if;
-  -- 동시 요청으로 제한을 우회하지 못하게 한 번에 하나씩 처리
-  perform pg_advisory_xact_lock(hashtext('public.redeem_code'));
+  -- 같은 계정의 동시 요청으로 제한을 우회하지 못하게 한 번에 하나씩 처리
+  perform pg_advisory_xact_lock(hashtext(v_uid::text));
   delete from public.redeem_attempts where at < now() - interval '1 day';
 
   if (select count(*) from public.redeem_attempts where user_id = v_uid and at > now() - interval '15 minutes') >= 5
      or (select count(*) from public.redeem_attempts where ip = v_ip and ip <> 'unknown' and at > now() - interval '1 hour') >= 20
-     or (select count(*) from public.redeem_attempts where at > now() - interval '1 hour') >= 100
   then
     return 'rate_limited';
   end if;
 
-  select id into v_family from public.families where code = p_code and not revoked;
+  select id into v_family from public.families where code = v_code and not revoked;
   if v_family is null then
     insert into public.redeem_attempts (user_id, ip) values (v_uid, v_ip);
     return 'invalid';

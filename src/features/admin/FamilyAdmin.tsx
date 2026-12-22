@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { adminService } from '../../data';
-import { shareText } from '../../domain/codes';
+import { formatCode, shareText } from '../../domain/codes';
 import type { Family } from '../../domain/types';
 import { ErrorText, Loading } from '../../ui/components';
 import { useLoad } from '../../ui/hooks';
@@ -57,7 +57,7 @@ export function FamilyAdmin() {
             <b>{f.label}</b>
             {f.revoked && <span className="chip">중지됨</span>}
           </div>
-          <div className="family-code">{f.code}</div>
+          <div className="family-code">{formatCode(f.code)}</div>
           {!f.revoked && (
             <div className="actions">
               <button className="btn small primary" onClick={() => void copy(f)}>
