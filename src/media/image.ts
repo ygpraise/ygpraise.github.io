@@ -1,5 +1,4 @@
 import { fitWithin } from '../domain/files';
-import { sketch } from '../domain/sketch';
 
 async function draw(file: Blob, max: number) {
   const bitmap = await createImageBitmap(file).catch(() => {
@@ -21,11 +20,4 @@ const toJpeg = (canvas: HTMLCanvasElement) =>
 /** 올리기 전 축소. 다시 인코딩하면서 촬영 위치 같은 EXIF 정보도 사라진다. */
 export async function resizeImage(file: Blob, max = 1600) {
   return toJpeg((await draw(file, max)).canvas);
-}
-
-export async function sketchImage(file: Blob, max = 900) {
-  const { canvas, context } = await draw(file, max);
-  const source = context.getImageData(0, 0, canvas.width, canvas.height);
-  context.putImageData(new ImageData(sketch(source), canvas.width, canvas.height), 0, 0);
-  return toJpeg(canvas);
 }

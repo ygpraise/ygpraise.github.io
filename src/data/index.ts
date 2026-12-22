@@ -1,20 +1,14 @@
-import { sketchImage } from '../media/image';
 import { createDemoBackend } from './demo/backend';
 import { indexedDbBlobs } from './demo/idb';
 import { createAdmin, createParent } from './service';
 import { createSupabaseBackend } from './supabase/backend';
 
-/** 개발 서버에서만: private/intro의 사진을 브라우저에서 스케치로 바꿔 보여준다 */
+/** 개발 서버에서만: private/intro의 사진을 보여준다 */
 async function devIntro() {
   const response = await fetch('/__local_intro/');
   if (!response.ok) return [];
   const names: string[] = await response.json();
-  return Promise.all(
-    names.map(async (name) => {
-      const photo = await (await fetch(`/__local_intro/${encodeURIComponent(name)}`)).blob();
-      return URL.createObjectURL(await sketchImage(photo));
-    }),
-  );
+  return names.map((name) => `/__local_intro/${encodeURIComponent(name)}`);
 }
 
 function createBackend() {

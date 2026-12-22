@@ -1,61 +1,77 @@
 import { useEffect, useState } from 'react';
 import { parentService } from '../../data';
-import { perPhotoMs, settleWithin } from '../../domain/intro';
+import { INTRO_PHOTO_MS, introStep } from '../../domain/intro';
 import { Icon } from '../../ui/components';
 import { ChurchMark } from '../brand/ChurchMark';
 
-const LOAD_LIMIT_MS = 5000;
+const STALL_MS = 5000; // 사진이 이만큼 더 오지 않으면 넘어간다
 const FALLBACK_MS = 2200;
 
 const preload = (url: string) =>
-  new Promise<string | null>((resolve) => {
+  new Promise<boolean>((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(url);
-    image.onerror = () => resolve(null);
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
     image.src = url;
   });
 
-/** 제한 시간 안에 준비된 사진만 보여준다 */
-async function loadPhotos() {
-  const started = Date.now();
-  const [urls = []] = await settleWithin([parentService.loadIntro()], LOAD_LIMIT_MS);
-  return settleWithin(urls.map(preload), Math.max(500, LOAD_LIMIT_MS - (Date.now() - started)));
+/** 준비되는 사진부터 차례로 늘어난다 */
+function useIntroPhotos() {
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const add = (url: string) => active && setPhotos((list) => (list.includes(url) ? list : [...list, url]));
+    parentService
+      .loadIntro()
+      .then((urls) => Promise.all(urls.map(async (url) => (await preload(url)) && add(url))))
+      .catch(() => {}) // 인트로는 실패해도 메인 화면으로 넘어간다
+      .finally(() => active && setLoading(false));
+    return () => void (active = false);
+  }, []);
+  return { photos, loading };
 }
 
 export function Intro({ onDone }: { onDone: () => void }) {
-  const [photos, setPhotos] = useState<string[]>();
+  const { photos, loading } = useIntroPhotos();
   const [index, setIndex] = useState(0);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // 사진이 늦거나 실패해도 인트로에서 멈추지 않는다
-  useEffect(() => {
-    let active = true;
-    const finish = (list: string[]) => active && setPhotos(list);
-    loadPhotos().then(finish, () => finish([]));
-    return () => void (active = false);
-  }, []);
+  const empty = photos.length === 0;
+  const step = introStep(index, photos.length, loading);
 
   useEffect(() => {
-    if (!photos) return;
-    const still = reduced || photos.length === 0;
-    const last = still || index >= photos.length - 1;
-    const timer = setTimeout(last ? onDone : () => setIndex(index + 1), still ? FALLBACK_MS : perPhotoMs(photos.length));
+    const [ms, action] = empty
+      ? [loading ? STALL_MS : FALLBACK_MS, onDone]
+      : step === 'advance'
+        ? [INTRO_PHOTO_MS, () => setIndex(index + 1)]
+        : [step === 'wait' ? INTRO_PHOTO_MS + STALL_MS : INTRO_PHOTO_MS, onDone];
+    const timer = setTimeout(action, ms);
     return () => clearTimeout(timer);
-  }, [photos, index, reduced, onDone]);
+  }, [empty, loading, step, index, onDone]);
 
   return (
     <div className="intro" onClick={onDone}>
       <button className="skip">건너뛰기</button>
       <div className="intro-center">
         <div className="paper">
-          {photos?.length ? (
-            photos.map((url, i) => <img key={url} src={url} alt="" className={i === index ? 'on' : ''} />)
+          {empty ? (
+            !loading && (
+              <div className="fallback">
+                <span className="badge-circle">
+                  <Icon name="note" size={56} />
+                </span>
+              </div>
+            )
           ) : (
-            <div className="fallback">
-              <span className="badge-circle">
-                <Icon name="note" size={56} />
-              </span>
-            </div>
+            photos.map(
+              (url, i) =>
+                // 앞뒤 장만 그려 메모리를 아낀다. 잘리지 않게 전체를 보여주고 빈 곳은 흐린 배경으로 채운다.
+                Math.abs(i - index) <= 1 && (
+                  <div key={url} className={i === index ? 'slide on' : 'slide'}>
+                    <img className="backdrop" src={url} alt="" />
+                    <img className="photo" src={url} alt="" />
+                  </div>
+                ),
+            )
           )}
         </div>
         <h1>유치부 찬양반</h1>
