@@ -89,9 +89,12 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
 }
 
 function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onClose: () => void }) {
-  const [index, setIndex] = useState(start);
+  const [selected, setIndex] = useState(start);
+  // 열어 둔 사이에 사진이 삭제될 수 있다
+  const index = Math.min(selected, photos.length - 1);
+  const photo = photos[index];
   const touch = useRef(0);
-  const move = (delta: number) => setIndex((i) => (i + delta + photos.length) % photos.length);
+  const move = (delta: number) => setIndex((index + delta + photos.length) % photos.length);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -101,6 +104,7 @@ function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onC
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   });
+  if (!photo) return null;
   return (
     <div
       className="overlay album"
@@ -116,7 +120,7 @@ function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onC
       <button className="round ghost close" onClick={onClose} aria-label="닫기">
         <Icon name="close" />
       </button>
-      <SignedImage key={photos[index]?.id} photo={photos[index]} alt={`사진 ${index + 1}`} />
+      <SignedImage key={photo.id} photo={photo} alt={`사진 ${index + 1}`} />
       <div className="album-nav">
         <button className="round ghost" onClick={() => move(-1)} aria-label="이전 사진">
           <Icon name="left" />
