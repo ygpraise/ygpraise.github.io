@@ -40,7 +40,7 @@ export function memoryStores(): Stores {
   };
 }
 
-const DB = 'demo:db';
+const DB = 'demo:db:v2'; // 저장 형식이나 코드 규칙이 바뀌면 올린다
 const PARENT = 'demo:parent';
 const ADMIN = 'demo:admin';
 const FAILS = 'demo:fails';
