@@ -33,6 +33,9 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
     if (tab === '공지') localStorage.setItem(SEEN, newest);
   }, [tab, newest]);
 
+  const { sync } = player;
+  useEffect(() => sync(content.songs), [sync, content.songs]);
+
   const weeks = useMemo(() => buildWeeks(content), [content]);
   const featured = featuredWeek(weeks, today());
   const detail = weeks.find((w) => w.sunday === opened);
@@ -79,19 +82,19 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
           <WeekView week={detail} title="말씀과 찬양" onKid={startKid} showNotices />
         ) : tab === '이번 주' ? (
           <>
-            {featured ? (
-              <WeekView week={featured} title={recent ? '이번 주 말씀과 찬양' : '지난 말씀과 찬양'} onKid={startKid} />
-            ) : (
-              <>
-                <Heading kicker="이번 주" title="말씀과 찬양" />
-                <Empty>아직 올라온 말씀과 찬양이 없어요.</Empty>
-              </>
-            )}
             {fresh[0] && (
               <button className="banner" onClick={() => go('공지')}>
                 <span className="chip">새 공지</span>
                 <span className="ellipsis">{fresh[0].title}</span>
               </button>
+            )}
+            {featured ? (
+              <WeekView week={featured} title={recent ? '이번 주 말씀과 찬양' : '지난 말씀과 찬양'} onKid={startKid} showNotices />
+            ) : (
+              <>
+                <Heading kicker="이번 주" title="말씀과 찬양" />
+                <Empty>아직 올라온 말씀과 찬양이 없어요.</Empty>
+              </>
             )}
           </>
         ) : tab === '전체 주차' ? (

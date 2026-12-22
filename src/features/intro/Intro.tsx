@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { parentService } from '../../data';
-import { perPhotoMs } from '../../domain/intro';
+import { perPhotoMs, settleWithin } from '../../domain/intro';
 import { Icon } from '../../ui/components';
 import { ChurchMark } from '../brand/ChurchMark';
 
@@ -15,9 +15,11 @@ const preload = (url: string) =>
     image.src = url;
   });
 
+/** 제한 시간 안에 준비된 사진만 보여준다 */
 async function loadPhotos() {
-  const urls = await parentService.loadIntro();
-  return (await Promise.all(urls.map(preload))).filter((u): u is string => !!u);
+  const started = Date.now();
+  const [urls = []] = await settleWithin([parentService.loadIntro()], LOAD_LIMIT_MS);
+  return settleWithin(urls.map(preload), Math.max(500, LOAD_LIMIT_MS - (Date.now() - started)));
 }
 
 export function Intro({ onDone }: { onDone: () => void }) {
@@ -28,13 +30,9 @@ export function Intro({ onDone }: { onDone: () => void }) {
   // 사진이 늦거나 실패해도 인트로에서 멈추지 않는다
   useEffect(() => {
     let active = true;
-    const finish = (list: string[]) => active && setPhotos((current) => current ?? list);
-    const timer = setTimeout(() => finish([]), LOAD_LIMIT_MS);
+    const finish = (list: string[]) => active && setPhotos(list);
     loadPhotos().then(finish, () => finish([]));
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
+    return () => void (active = false);
   }, []);
 
   useEffect(() => {

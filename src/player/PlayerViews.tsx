@@ -77,7 +77,7 @@ export function FullPlayer({ onClose, onKid }: { onClose: () => void; onKid: () 
 }
 
 export function KidMode({ onClose }: { onClose: () => void }) {
-  const { song, restart, next } = usePlayer();
+  const { song, restart, next, error } = usePlayer();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cancel = () => clearTimeout(timer.current);
   return (
@@ -100,6 +100,7 @@ export function KidMode({ onClose }: { onClose: () => void }) {
         <Icon name="note" size={110} />
       </div>
       <h1>{song?.title}</h1>
+      <ErrorText>{error}</ErrorText>
       <PlayButton className="round kid-play" size={64} />
       <div className="kid-buttons">
         <button className="btn" onClick={restart}>

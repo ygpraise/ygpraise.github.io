@@ -23,10 +23,18 @@ export function SongList({ songs }: { songs: Song[] }) {
 
 export function VideoCard({ sermon }: { sermon: Sermon }) {
   const player = usePlayer();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const { pause } = player;
+  // 유튜브 화면을 누르면 포커스가 iframe으로 옮겨간다. 그때 찬양을 멈춘다.
+  useEffect(() => {
+    const onBlur = () => setTimeout(() => document.activeElement === frame.current && frame.current && pause());
+    addEventListener('blur', onBlur);
+    return () => removeEventListener('blur', onBlur);
+  }, [pause]);
   return (
     <section className="card flush">
       {sermon.youtube_id ? (
-        <iframe className="video" src={`https://www.youtube-nocookie.com/embed/${sermon.youtube_id}?rel=0&playsinline=1`} title={sermon.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
+        <iframe ref={frame} className="video" src={`https://www.youtube-nocookie.com/embed/${sermon.youtube_id}?rel=0&playsinline=1`} title={sermon.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
       ) : sermon.url ? (
         <video className="video" src={sermon.url} controls playsInline preload="metadata" onPlay={player.pause} />
       ) : (
