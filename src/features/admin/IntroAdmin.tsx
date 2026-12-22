@@ -15,7 +15,7 @@ export function IntroAdmin() {
       {!data && !error && <Loading />}
       {data && <Thumbs items={data} disabled={busy} onDelete={(i) => void act(() => adminService.deleteIntro(data[i]), '삭제했어요.')} />}
       {status}
-      <FilePicker label="사진 고르기 (여러 장 가능)" accept="image/*" multiple disabled={busy} onFiles={(files) => void each(files, async (file, onProgress) => adminService.addIntro(await sketchImage(file), onProgress))} />
+      <FilePicker label="사진 고르기 (여러 장 가능)" accept="image/*" multiple disabled={busy} onFiles={(files) => void each(files, (file) => file.name, async (file, onProgress) => adminService.addIntro(await sketchImage(file), onProgress))} />
     </section>
   );
 }

@@ -7,6 +7,8 @@ import { useBusy, useLoad } from '../../ui/hooks';
 import { FamilyAdmin } from './FamilyAdmin';
 import { IntroAdmin } from './IntroAdmin';
 import { NoticeAdmin } from './NoticeAdmin';
+import { LockContext, useLockState } from './shared';
+import { StorageCard } from './StorageCard';
 import { WeekAdmin } from './WeekAdmin';
 
 export function AdminApp() {
@@ -66,15 +68,18 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('주차 자료');
   const { data, error, reload } = useLoad(adminService.loadContent);
   const logout = () => void adminService.signOut().finally(onLogout);
+  const lockState = useLockState();
+  const { locked } = lockState;
   return (
+    <LockContext.Provider value={lockState}>
     <main className="screen admin">
       <div className="topbar">
         <span className="brand">교사 관리</span>
         <span>
-          <a className="link subtle" href="#/">
+          <a className="link subtle" href={locked ? undefined : '#/'} aria-disabled={locked}>
             부모 화면
           </a>
-          <button className="link subtle" onClick={logout}>
+          <button className="link subtle" onClick={logout} disabled={locked}>
             로그아웃
           </button>
         </span>
@@ -82,7 +87,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       <DemoBadge />
       <div className="segments" role="tablist">
         {TABS.map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+          <button key={t} role="tab" aria-selected={tab === t} disabled={locked && tab !== t} onClick={() => setTab(t)}>
             {t}
           </button>
         ))}
@@ -97,8 +102,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       ) : tab === '공지' ? (
         <NoticeAdmin notices={data.notices} reload={reload} />
       ) : (
-        <WeekAdmin content={data} reload={reload} />
+        <>
+          <WeekAdmin content={data} reload={reload} />
+          <StorageCard version={data} />
+        </>
       )}
     </main>
+    </LockContext.Provider>
   );
 }

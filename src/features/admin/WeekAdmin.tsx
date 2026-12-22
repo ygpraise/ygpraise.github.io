@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useContext, useState, type FormEvent } from 'react';
 import { adminService } from '../../data';
 import { today, toSunday, weekLabel } from '../../domain/dates';
 import { validateFile } from '../../domain/files';
@@ -6,7 +6,7 @@ import type { Content, Sermon, Song } from '../../domain/types';
 import { buildWeeks } from '../../domain/weeks';
 import { resizeImage } from '../../media/image';
 import { audioDuration } from '../../media/audio';
-import { confirmDelete, FilePicker, Thumbs, useAction } from './shared';
+import { confirmDelete, FilePicker, LockContext, Thumbs, useAction } from './shared';
 
 interface Props {
   content: Content;
@@ -16,11 +16,12 @@ interface Props {
 export function WeekAdmin({ content, reload }: Props) {
   const [sunday, setSunday] = useState(toSunday(today()));
   const week = buildWeeks(content).find((w) => w.sunday === sunday);
+  const { locked } = useContext(LockContext);
   return (
     <>
       <section className="card">
         <label htmlFor="sunday">주일 날짜</label>
-        <input id="sunday" type="date" value={sunday} onChange={(e) => e.target.value && setSunday(toSunday(e.target.value))} />
+        <input id="sunday" type="date" value={sunday} disabled={locked} onChange={(e) => e.target.value && setSunday(toSunday(e.target.value))} />
         <p className="mute">
           {weekLabel(sunday)} · 어떤 날을 골라도 그 주의 주일로 맞춰져요.
         </p>
@@ -33,9 +34,21 @@ export function WeekAdmin({ content, reload }: Props) {
 }
 
 function SermonForm({ sunday, sermon, reload }: { sunday: string; sermon?: Sermon; reload: Props['reload'] }) {
-  const [title, setTitle] = useState(sermon?.title ?? '');
-  const [youtube, setYoutube] = useState(sermon?.youtube_id ? `https://youtu.be/${sermon.youtube_id}` : '');
+  const saved = {
+    title: sermon?.title ?? '',
+    youtube: sermon?.youtube_id ? `https://youtu.be/${sermon.youtube_id}` : '',
+  };
+  const [title, setTitle] = useState(saved.title);
+  const [youtube, setYoutube] = useState(saved.youtube);
   const [file, setFile] = useState<File>();
+  // 저장·삭제로 서버 값이 바뀌면 입력값을 다시 맞춘다(옛 링크가 새 영상을 덮어쓰지 않게)
+  const version = JSON.stringify([saved, sermon?.video_path]);
+  const [synced, setSynced] = useState(version);
+  if (synced !== version) {
+    setSynced(version);
+    setTitle(saved.title);
+    setYoutube(saved.youtube);
+  }
   const { busy, act, status, setError, setProgress } = useAction(reload);
   const current = sermon?.video_path ? '올린 영상 파일' : sermon?.youtube_id ? '유튜브 영상' : '없음';
 
@@ -43,6 +56,8 @@ function SermonForm({ sunday, sermon, reload }: { sunday: string; sermon?: Sermo
     e.preventDefault();
     void act(async () => {
       await adminService.saveSermon({ sunday, title, youtube, file }, sermon, file && setProgress);
+      // 다시 불러오기에 실패해도 옛 링크가 남지 않게 바로 비운다
+      if (file) setYoutube('');
       setFile(undefined);
     });
   };
@@ -66,7 +81,11 @@ function SermonForm({ sunday, sermon, reload }: { sunday: string; sermon?: Sermo
         말씀 저장
       </button>
       {sermon && (
-        <button type="button" className="btn danger wide" disabled={busy} onClick={() => confirmDelete('말씀 영상') && void act(() => adminService.deleteSermon(sermon), '삭제했어요.')}>
+        <button type="button" className="btn danger wide" disabled={busy} onClick={() => confirmDelete('말씀 영상') && void act(async () => {
+          await adminService.deleteSermon(sermon);
+          setTitle('');
+          setYoutube('');
+        }, '삭제했어요.')}>
           말씀 삭제
         </button>
       )}
@@ -81,9 +100,10 @@ function Songs({ sunday, songs, reload }: { sunday: string; songs: Song[]; reloa
   const add = (files: File[]) => {
     const problem = files.map((f) => validateFile(f, 'audio')).find(Boolean);
     if (problem) return setError(problem);
-    void each(files, async (file, onProgress, i) => {
+    const items = files.map((file, i) => ({ file, position: nextPosition + i }));
+    void each(items, (item) => item.file.name, async ({ file, position }, onProgress) => {
       const title = file.name.replace(/\.[^.]+$/, '').slice(0, 100) || '찬양';
-      await adminService.addSong(sunday, title, file, await audioDuration(file), nextPosition + i, onProgress);
+      await adminService.addSong(sunday, title, file, await audioDuration(file), position, onProgress);
     });
   };
   const move = (from: number, to: number) =>
@@ -137,7 +157,7 @@ function Photos({ sunday, photos, reload }: { sunday: string; photos: Content['p
         accept="image/*"
         multiple
         disabled={busy}
-        onFiles={(files) => void each(files, async (file, onProgress) => adminService.addPhoto(sunday, await resizeImage(file), onProgress))}
+        onFiles={(files) => void each(files, (file) => file.name, async (file, onProgress) => adminService.addPhoto(sunday, await resizeImage(file), onProgress))}
       />
     </section>
   );
