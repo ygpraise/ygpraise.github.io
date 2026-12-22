@@ -3,10 +3,10 @@
 선생님이 올린 **말씀 영상 · 찬양 · 사진 · 공지**를 부모님이 일별 / 주차별 / 월별로 보는 모바일 웹앱입니다.
 
 - 부모님: 가정별 8자리 코드로 접속 (대문자·숫자, 대소문자 구분 없음)
-- 선생님: 주소 뒤에 `#/admin` 을 붙이거나 첫 화면의 **교사용**을 눌러 로그인
+- 선생님: 첫 화면의 **선생님**(또는 주소 뒤에 `#/admin`)을 눌러 12자리 **선생님 코드**로 로그인
 
 > Supabase를 연결하기 전에는 **데모 모드**로 동작합니다. 데모 모드는 내 브라우저에만 저장되고 **보안 기능이 없습니다.** 실제 아이들 자료는 Supabase 연결 후에 올리세요.
-> 데모 계정: 가정 코드 `PRAY-2345`, 교사 `admin@demo.local` / `demo1234`
+> 데모 계정: 가정 코드 `PRAY-2345`, 선생님 코드 `PRAY-TEAC-HER2`
 
 ## 꼭 지킬 것
 
@@ -32,24 +32,48 @@
 
 같은 화면의 **Email** 설정에서 **Confirm email**은 **반드시 켜 두세요.** 끄면 남의 이메일 주소로도 바로 가입할 수 있습니다.
 
-### 1-4. 선생님 계정 만들기
-1. **Authentication → Users → Add user → Create new user**
-2. 이메일과 **긴 비밀번호**(12자 이상 권장)를 넣고 **Auto Confirm User**를 체크합니다.
-3. **SQL Editor**에서 아래를 실행합니다. 이메일은 방금 만든 것으로 바꾸세요.
+### 1-4. 선생님 코드 만들기
+선생님 코드는 정해진 선생님 계정의 **비밀번호**입니다. 선생님은 코드만 입력합니다.
+
+1. 내 컴퓨터에서 `npm install` 후 `npm run admin-code` (Node 22.6 이상). 12자리 코드가 출력됩니다.
+   - 직접 지어내지 말고 꼭 이 명령으로 만드세요.
+2. Supabase **Authentication → Users → Add user → Create new user**
+   - Email: `teacher@praise-team.invalid` (실제 메일이 가지 않는 주소입니다)
+   - Password: 출력된 값을 **하이픈 없이 대문자 그대로** 붙여 넣습니다. 앱은 입력한 코드를 항상 이 모양으로 바꿔 보냅니다.
+   - **Auto Confirm User** 체크
+3. **SQL Editor**에서 실행합니다.
 
 ```sql
 insert into public.admins (user_id)
-select id from auth.users where email = '선생님@example.com'
+select id from auth.users where email = 'teacher@praise-team.invalid'
 on conflict do nothing;
 ```
 
-실행 후 **등록된 계정이 맞는지 꼭 확인**하세요. 아래 결과의 UID가 **Authentication → Users** 에서 내가 만든 계정의 UID와 같아야 합니다. 다르거나 모르는 계정이 있으면 지우세요.
+4. **등록된 계정이 맞는지 꼭 확인**하세요. 아래 결과가 한 줄이고, UID가 **Authentication → Users**에서 방금 만든 계정과 같아야 합니다.
 
 ```sql
 select a.user_id, u.email, u.created_at from public.admins a join auth.users u on u.id = a.user_id;
 ```
 
-선생님이 여러 명이면 같은 방법으로 추가합니다. 빼려면 `delete from public.admins where user_id = (select id from auth.users where email = '...');`
+> Supabase가 `.invalid` 주소를 거부하면 내가 소유한 이메일로 만들고, GitHub 저장소 변수 `VITE_ADMIN_EMAIL`에 같은 주소를 넣은 뒤 위 SQL의 주소도 바꾸세요. 그 메일함을 가진 사람은 비밀번호를 재설정할 수 있으니 안전하게 관리하세요.
+
+#### 설정을 끄지 마세요
+- **Allow new users to sign up**: 끄면 익명 로그인도 함께 거부되어 **부모님이 접속할 수 없습니다.**
+- **Email provider**: 끄면 비밀번호 로그인이 막혀 **선생님이 접속할 수 없습니다.**
+
+그래서 이메일 가입만 따로 막지 않습니다. 누가 가입하더라도 `admins` 표에 없으면 선생님 권한이 없고, 가정 코드가 없으면 아무것도 볼 수 없습니다. **Confirm email**은 켜 두세요. ([Supabase Auth 소스](https://github.com/supabase/auth/tree/master/internal/api) `anonymous.go`, `token.go` 기준, 2026-12 확인)
+
+#### 선생님 코드가 샜다면
+1. **Authentication → Users**에서 선생님 계정을 **삭제**합니다. 선생님 권한이 즉시 사라집니다.
+2. 위 1~4 순서로 새 코드, 새 계정을 만듭니다.
+
+삭제가 오류로 실패하면 SQL Editor에서 비밀번호를 바꾸고 로그인 기록을 지웁니다(`새코드12자리`를 바꾸세요. 실제 프로젝트에서 시험하지 않은 방법입니다). 이 경우 이미 열려 있는 화면은 최대 1시간 동안 권한이 남을 수 있습니다.
+
+```sql
+update auth.users set encrypted_password = extensions.crypt('새코드12자리', extensions.gen_salt('bf'))
+where email = 'teacher@praise-team.invalid';
+delete from auth.sessions where user_id = (select id from auth.users where email = 'teacher@praise-team.invalid');
+```
 
 ### 1-5. 주소와 키 복사
 **Project Settings → API**(또는 화면 위 **Connect**)에서 다음 두 값을 복사합니다.
@@ -64,6 +88,7 @@ select a.user_id, u.email, u.created_at from public.admins a join auth.users u o
 2. **Settings → Secrets and variables → Actions → Variables** 탭 → **New repository variable**
    - `VITE_SUPABASE_URL` = Project URL
    - `VITE_SUPABASE_ANON_KEY` = anon(publishable) 키
+   - `VITE_ADMIN_EMAIL` = 선생님 계정 이메일 (`teacher@praise-team.invalid`를 그대로 썼으면 생략)
 3. **Actions** 탭 → **GitHub Pages 배포** → **Run workflow** (또는 `main`에 push)
 4. 끝나면 `https://<아이디>.github.io/<저장소이름>/` 에서 열립니다.
 
@@ -75,6 +100,8 @@ select a.user_id, u.email, u.created_at from public.admins a join auth.users u o
 ---
 
 ## 3. 선생님 사용법
+
+첫 화면의 **선생님** → 선생님 코드 입력. **이 기기에서 계속 로그인**은 혼자 쓰는 휴대폰에서만 켜세요.
 
 | 메뉴 | 할 일 |
 |---|---|
@@ -121,7 +148,8 @@ select a.user_id, u.email, u.created_at from public.admins a join auth.users u o
 2. 새어 나간 파일을 **삭제하고 다시 올립니다.** 새 경로가 되어 예전 링크는 열리지 않습니다.
 3. 파일이 많거나 무엇이 샜는지 모르면 Supabase의 **JWT 키를 교체**(Project Settings → JWT Keys)하고, 새 anon(publishable) 키를 저장소 변수에 넣어 다시 배포합니다. 키 교체로 예전 링크가 모두 무효가 되는지는 프로젝트의 키 방식에 따라 다를 수 있으니, **예전 링크를 직접 열어 확인**하고 열리면 2번을 하세요.
 
-- 코드 입력 실패는 제한됩니다(계정당 15분에 5회, IP당 1시간 20회). 코드는 31종 문자 8자리(약 8,500억 가지)입니다.
+- 선생님 코드는 31종 문자 12자리입니다. 로그인 시도 제한은 Supabase의 기본 설정을 따릅니다.
+- 가정 코드 입력 실패는 제한됩니다(계정당 15분에 5회, IP당 1시간 20회). 코드는 31종 문자 8자리(약 8,500억 가지)입니다.
 
 ---
 
