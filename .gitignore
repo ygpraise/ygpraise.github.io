@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+.DS_Store
+# 아이들 사진은 절대 커밋하지 않음
+public/local-intro/
+private/
+test-results/
+playwright-report/
+.worktrees/
