@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { adminService } from '../../data';
+import { adminService, mode } from '../../data';
 import { formatCode, shareText } from '../../domain/codes';
 import type { Family } from '../../domain/types';
 import { ErrorText, Loading } from '../../ui/components';
@@ -20,6 +20,8 @@ export function FamilyAdmin() {
     }, '코드를 만들었어요.');
   };
   const copy = async (family: Family) => {
+    if (mode === 'demo')
+      return setCopied('데모 코드는 이 브라우저에서만 통해요. 부모님께 보내지 마세요. Supabase를 연결한 뒤에 안내할 수 있어요.');
     const text = shareText(family.label, family.code, location.origin + location.pathname);
     try {
       await navigator.clipboard.writeText(text);
