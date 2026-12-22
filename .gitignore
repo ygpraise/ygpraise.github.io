@@ -9,3 +9,4 @@ private/
 test-results/
 playwright-report/
 .worktrees/
+__pycache__/
