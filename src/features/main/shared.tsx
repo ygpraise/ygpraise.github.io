@@ -37,7 +37,7 @@ export function VideoCard({ sermon }: { sermon: Sermon }) {
       {sermon.youtube_id ? (
         <iframe ref={frame} className="video" src={`https://www.youtube-nocookie.com/embed/${sermon.youtube_id}?rel=0&playsinline=1`} title={sermon.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
       ) : sermon.url ? (
-        <Video url={sermon.url} path={sermon.video_path} onPlay={player.pause} />
+        <Video key={sermon.video_path} url={sermon.url} path={sermon.video_path} onPlay={player.pause} />
       ) : (
         <div className="video placeholder">영상이 아직 없어요</div>
       )}
