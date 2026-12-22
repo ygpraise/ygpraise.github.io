@@ -12,8 +12,9 @@ async function devIntro() {
 }
 
 function createBackend() {
-  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key, VITE_LOCAL_INTRO } = import.meta.env;
-  if (url && key) return createSupabaseBackend(url, key);
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key, VITE_ADMIN_EMAIL, VITE_LOCAL_INTRO } = import.meta.env;
+  // .invalid는 실제로 메일을 받을 수 없어, 비밀번호 재설정 메일로 계정을 빼앗길 수 없다
+  if (url && key) return createSupabaseBackend(url, key, VITE_ADMIN_EMAIL || 'teacher@praise-team.invalid');
   return createDemoBackend(
     { local: localStorage, session: sessionStorage, blobs: indexedDbBlobs() },
     import.meta.env.DEV && VITE_LOCAL_INTRO !== '0' ? devIntro : undefined,

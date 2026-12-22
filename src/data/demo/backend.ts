@@ -3,7 +3,7 @@ import { primaryKey, type Backend, type Row, type Table } from '../backend';
 import { wavBlob } from './tone';
 
 export const DEMO_CODE = 'PRAY2345';
-export const DEMO_ADMIN = { email: 'admin@demo.local', password: 'demo1234' };
+export const DEMO_ADMIN_CODE = 'PRAYTEACHER2';
 
 export type KV = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export interface BlobStore {
@@ -44,6 +44,7 @@ const DB = 'demo:db:v2'; // 저장 형식이나 코드 규칙이 바뀌면 올�
 const PARENT = 'demo:parent';
 const ADMIN = 'demo:admin';
 const FAILS = 'demo:fails';
+const ADMIN_FAILS = 'demo:admin-fails';
 const UPLOADED = 'demo:uploaded';
 
 type Db = Record<Table, Row[]>;
@@ -87,7 +88,22 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
     local.setItem(DB, JSON.stringify(db));
     return db;
   };
-  const isAdmin = () => session.getItem(ADMIN) === '1';
+  const isAdmin = () => (session.getItem(ADMIN) ?? local.getItem(ADMIN)) === '1';
+  /** 15분에 5번까지만 틀릴 수 있다. record()는 실패를 기록한다. */
+  const attempts = (key: string) => {
+    const since = Date.now() - 15 * 60_000;
+    const fails: number[] = JSON.parse(local.getItem(key) ?? '[]').filter((t: number) => t > since);
+    return { locked: fails.length >= 5, record: () => local.setItem(key, JSON.stringify([...fails, Date.now()])) };
+  };
+  /** 선택에 따라 이 기기(local) 또는 이번 방문(session)에만 로그인 상태를 둔다 */
+  const forget = (key: string) => {
+    local.removeItem(key);
+    session.removeItem(key);
+  };
+  const keep = (key: string, value: string, remember: boolean) => {
+    forget(key);
+    (remember ? local : session).setItem(key, value);
+  };
   const write = (change: (db: Db) => void) => {
     if (!isAdmin()) throw new Error('관리자 권한이 없어요.');
     const db = read();
@@ -106,35 +122,35 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
         return !!activeFamily(session.getItem(PARENT) ?? local.getItem(PARENT));
       },
       async signIn(code, remember) {
-        const since = Date.now() - 15 * 60_000;
-        const fails: number[] = JSON.parse(local.getItem(FAILS) ?? '[]').filter((t: number) => t > since);
-        if (fails.length >= 5) return 'rate_limited';
+        const tries = attempts(FAILS);
+        if (tries.locked) return 'rate_limited';
         const family = read().families.find((f) => f.code === code && !f.revoked);
         if (!family) {
-          local.setItem(FAILS, JSON.stringify([...fails, Date.now()]));
+          tries.record();
           return 'invalid';
         }
-        local.removeItem(PARENT);
-        session.removeItem(PARENT);
-        (remember ? local : session).setItem(PARENT, family.id as string);
+        keep(PARENT, family.id as string, remember);
         return 'ok';
       },
       async signOut() {
-        local.removeItem(PARENT);
-        session.removeItem(PARENT);
+        forget(PARENT);
       },
     },
     admin: {
       async restore() {
         return isAdmin();
       },
-      async signIn(email, password) {
-        if (email !== DEMO_ADMIN.email || password !== DEMO_ADMIN.password)
-          throw new Error('이메일 또는 비밀번호가 맞지 않아요.');
-        session.setItem(ADMIN, '1');
+      async signIn(code, remember) {
+        const tries = attempts(ADMIN_FAILS);
+        if (tries.locked) throw new Error('여러 번 틀려서 잠시 잠겼어요. 15분 뒤에 다시 시도해 주세요.');
+        if (code !== DEMO_ADMIN_CODE) {
+          tries.record();
+          throw new Error('선생님 코드가 맞지 않아요.');
+        }
+        keep(ADMIN, '1', remember);
       },
       async signOut() {
-        session.removeItem(ADMIN);
+        forget(ADMIN);
       },
     },
     async select<T>(_role: unknown, table: Table) {

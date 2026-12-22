@@ -21,13 +21,14 @@ function touched(result: { data: unknown[] | null; error: unknown }) {
   if (!check(result)?.length) throw new Error('권한이 없거나 이미 삭제된 항목이에요.');
 }
 
-export function createSupabaseBackend(url: string, key: string): Backend {
+export function createSupabaseBackend(url: string, key: string, adminEmail: string): Backend {
   const storage = rememberStorage(localStorage, sessionStorage);
+  const adminStorage = rememberStorage(localStorage, sessionStorage, 'praise:remember-admin');
   const make = (auth: object) =>
     createClient(url, key, { auth: { detectSessionInUrl: false, ...auth }, global: { fetch: timedFetch } });
   const clients: Record<Role, SupabaseClient> = {
     parent: make({ storageKey: 'praise-parent', storage }),
-    admin: make({ storageKey: 'praise-admin' }),
+    admin: make({ storageKey: 'praise-admin', storage: adminStorage }),
   };
   const { parent, admin } = clients;
 
@@ -72,8 +73,10 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     },
     admin: {
       restore: () => restore(admin, 'is_admin'),
-      async signIn(email, password) {
-        check(await admin.auth.signInWithPassword({ email, password }));
+      // 선생님 코드는 고정 계정의 비밀번호다. 권한은 admins 테이블이 결정한다.
+      async signIn(code, remember) {
+        adminStorage.remember(remember);
+        check(await admin.auth.signInWithPassword({ email: adminEmail, password: code }));
         if (!check(await admin.rpc('is_admin'))) {
           await signOut(admin);
           throw new Error('관리자 권한이 없는 계정이에요.');

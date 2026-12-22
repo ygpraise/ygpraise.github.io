@@ -1,9 +1,7 @@
 import type { KV } from '../demo/backend';
 
-const FLAG = 'praise:remember';
-
 /** "이 기기에서 계속 로그인" 선택에 따라 localStorage 또는 sessionStorage에 세션을 둔다 */
-export function rememberStorage(local: KV, session: KV) {
+export function rememberStorage(local: KV, session: KV, FLAG = 'praise:remember') {
   const keys = new Set<string>();
   const target = () => (local.getItem(FLAG) === '0' ? session : local);
   const other = () => (target() === local ? session : local);

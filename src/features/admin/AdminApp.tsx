@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { adminService, mode } from '../../data';
-import { DEMO_ADMIN } from '../../data/demo/backend';
+import { DEMO_ADMIN_CODE } from '../../data/demo/backend';
+import { ADMIN_CODE_LENGTH, formatCode, isCode } from '../../domain/codes';
+import { Check, CodeInput } from '../../ui/CodeFields';
 import { toMessage } from '../../domain/errors';
 import { DemoBadge, ErrorText, Loading } from '../../ui/components';
 import { useBusy, useLoad } from '../../ui/hooks';
@@ -25,35 +27,31 @@ export function AdminApp() {
 }
 
 function Login({ notice, onDone }: { notice: string; onDone: () => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [visible, setVisible] = useState(false);
   const { busy, error, run } = useBusy();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await adminService.signIn(email, password);
+      await adminService.signIn(code, remember);
       onDone();
     });
   };
   return (
     <main className="screen login">
-      <h1>교사 로그인</h1>
-      <p className="mute">자료를 올리고 가정 코드를 관리해요.</p>
+      <h1>선생님 로그인</h1>
+      <p className="mute">{ADMIN_CODE_LENGTH}자리 선생님 코드를 입력해 주세요.</p>
       <form onSubmit={submit}>
-        <label htmlFor="email">이메일</label>
-        <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label htmlFor="password">비밀번호</label>
-        <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <CodeInput id="teacher-code" label="선생님 코드" length={ADMIN_CODE_LENGTH} value={code} onChange={setCode} secret={!visible} />
+        <Check label="코드 보기" checked={visible} onChange={setVisible} />
+        <Check label="이 기기에서 계속 로그인" checked={remember} onChange={setRemember} />
         <ErrorText>{error || notice}</ErrorText>
-        <button className="btn primary wide" disabled={busy}>
+        <button className="btn primary wide" disabled={busy || !isCode(code, ADMIN_CODE_LENGTH)}>
           {busy ? '확인 중…' : '로그인'}
         </button>
       </form>
-      {mode === 'demo' && (
-        <p className="info">
-          체험용 계정: {DEMO_ADMIN.email} / {DEMO_ADMIN.password}
-        </p>
-      )}
+      {mode === 'demo' && <p className="info">체험용 선생님 코드: {formatCode(DEMO_ADMIN_CODE)}</p>}
       <DemoBadge />
       <a className="link" href="#/">
         부모님 화면으로
@@ -74,7 +72,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     <LockContext.Provider value={lockState}>
     <main className="screen admin">
       <div className="topbar">
-        <span className="brand">교사 관리</span>
+        <span className="brand">선생님 관리</span>
         <span>
           <a className="link subtle" href={locked ? undefined : '#/'} aria-disabled={locked}>
             부모 화면

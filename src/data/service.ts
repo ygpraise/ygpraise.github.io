@@ -1,4 +1,4 @@
-import { generateCode, isCode } from '../domain/codes';
+import { ADMIN_CODE_LENGTH, generateCode, isCode, normalizeCode } from '../domain/codes';
 import { isUncertain } from '../domain/errors';
 import { parseDay } from '../domain/dates';
 import { extensionOf, mimeOf, validateFile, type FileKind } from '../domain/files';
@@ -115,7 +115,11 @@ export function createAdmin(backend: Backend) {
 
   return {
     restore: () => backend.admin.restore(),
-    signIn: (email: string, password: string) => backend.admin.signIn(email.trim(), password),
+    async signIn(input: string, remember: boolean) {
+      const code = normalizeCode(input, ADMIN_CODE_LENGTH);
+      if (!isCode(code, ADMIN_CODE_LENGTH)) throw new Error(`선생님 코드는 ${ADMIN_CODE_LENGTH}자리예요.`);
+      await backend.admin.signIn(code, remember);
+    },
     signOut: () => backend.admin.signOut(),
     loadContent: () => loadContent(backend, 'admin'),
 

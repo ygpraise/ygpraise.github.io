@@ -97,6 +97,7 @@ input:focus, textarea:focus { border-color: var(--blue); }
 .hero { text-align: center; margin: 8px 0 24px; }
 .hero .brand { font-size: 22px; margin-top: 8px; }
 .code-input { font-size: 28px; font-weight: 800; letter-spacing: 0.16em; text-align: center; text-transform: uppercase; }
+#teacher-code { font-size: 22px; letter-spacing: 0.08em; }
 .login footer { margin-top: auto; padding-top: 24px; text-align: center; }
 .church { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--blue); font-weight: 700; opacity: 0.6; }
 .church img { height: 38px; width: auto; }

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { mode, parentService } from '../../data';
 import { DEMO_CODE } from '../../data/demo/backend';
-import { formatCode, isCode, normalizeCode } from '../../domain/codes';
+import { CODE_LENGTH, formatCode, isCode } from '../../domain/codes';
+import { Check, CodeInput } from '../../ui/CodeFields';
 import { DemoBadge, ErrorText, Icon } from '../../ui/components';
 import { useBusy } from '../../ui/hooks';
 import { ChurchMark } from '../brand/ChurchMark';
@@ -42,11 +43,8 @@ export function CodeScreen({ notice, onDone }: { notice?: string; onDone: () => 
       <p className="mute">선생님께 받은 8자리 코드를 입력하면 바로 볼 수 있어요.</p>
       {notice && <p className="info">{notice}</p>}
       <form onSubmit={submit}>
-        <label htmlFor="code">가정 코드</label>
-        <input id="code" className="code-input" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD-EFGH" value={formatCode(code)} onChange={(e) => setCode(normalizeCode(e.target.value))} />
-        <label className="check">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />이 기기에서 계속 로그인
-        </label>
+        <CodeInput id="code" label="가정 코드" length={CODE_LENGTH} value={code} onChange={setCode} />
+        <Check label="이 기기에서 계속 로그인" checked={remember} onChange={setRemember} />
         <ErrorText>{error}</ErrorText>
         <button className="btn primary wide" disabled={busy || !isCode(code)}>
           {busy ? '확인 중…' : '들어가기'}
@@ -61,7 +59,7 @@ export function CodeScreen({ notice, onDone }: { notice?: string; onDone: () => 
       <footer>
         <ChurchMark />
         <a className="link subtle" href="#/admin">
-          교사용
+          선생님
         </a>
       </footer>
     </main>

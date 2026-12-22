@@ -20,7 +20,7 @@ export interface Backend {
   };
   admin: {
     restore(): Promise<boolean>;
-    signIn(email: string, password: string): Promise<void>;
+    signIn(code: string, remember: boolean): Promise<void>;
     signOut(): Promise<void>;
   };
   select<T>(role: Role, table: Table): Promise<T[]>;
