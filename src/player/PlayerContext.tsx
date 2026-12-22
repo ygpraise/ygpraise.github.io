@@ -19,6 +19,7 @@ function usePlayerValue() {
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState('');
   const retried = useRef(false);
+  const position = useRef(0); // 오류 뒤에도 이어 듣기 위한 마지막 위치
 
   const actions = useMemo(() => {
     const update = (next: PlayerState) => setState((ref.current = next));
@@ -34,6 +35,7 @@ function usePlayerValue() {
       if (index === null || !audio.current) return;
       const song = next.queue[index];
       retried.current = false;
+      position.current = 0;
       update({ ...next, index });
       audio.current.src = song.url!;
       setTime(0);
@@ -53,22 +55,28 @@ function usePlayerValue() {
       const fail = () => setError('음원을 불러오지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.');
       if (retried.current) return fail();
       retried.current = true;
-      const position = element.currentTime;
       try {
         const url = await parentService.refreshUrl(song.path);
         if (ref.current.queue[ref.current.index]?.id !== song.id) return;
         if (!url) return fail();
         update({ ...ref.current, queue: ref.current.queue.map((s) => (s.id === song.id ? { ...s, url } : s)) });
         element.src = url;
-        element.currentTime = position;
+        element.currentTime = position.current;
         resume();
       } catch {
         fail();
       }
     };
+    /** 재생 버튼: 불러오기에 실패한 상태면 새 주소부터 받는다 */
+    const start = () => {
+      if (!audio.current?.error) return resume();
+      retried.current = false;
+      void recover();
+    };
     return {
       recover,
-      resume,
+      resume: start,
+      remember: (seconds: number) => void (seconds > 0 && (position.current = seconds)),
       recovered: () => {
         retried.current = false;
         setError('');
@@ -79,7 +87,7 @@ function usePlayerValue() {
         update({ ...ref.current, queue: ref.current.queue.map((s) => byId.get(s.id) ?? s) });
       },
       play: (queue: Song[], index = 0, loop = false) => load({ queue, index, loop }),
-      toggle: () => (audio.current?.paused ? resume() : audio.current?.pause()),
+      toggle: () => (audio.current?.paused || audio.current?.error ? start() : audio.current?.pause()),
       next: () => step(1),
       prev: () => step(-1),
       restart: () => load(ref.current),
@@ -115,7 +123,10 @@ function usePlayerValue() {
       ref={audio}
       onPlay={() => setPlaying(true)}
       onPause={() => setPlaying(false)}
-      onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+      onTimeUpdate={(e) => {
+        setTime(e.currentTarget.currentTime);
+        actions.remember(e.currentTarget.currentTime);
+      }}
       onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
       onEnded={actions.next}
       onPlaying={actions.recovered}

@@ -3,6 +3,7 @@ import { clock, dayLabel } from '../../domain/dates';
 import type { Notice, Photo, Sermon, Song } from '../../domain/types';
 import { usePlayer } from '../../player/PlayerContext';
 import { Icon } from '../../ui/components';
+import { useResigned } from './useResigned';
 
 export function SongList({ songs }: { songs: Song[] }) {
   const player = usePlayer();
@@ -36,7 +37,7 @@ export function VideoCard({ sermon }: { sermon: Sermon }) {
       {sermon.youtube_id ? (
         <iframe ref={frame} className="video" src={`https://www.youtube-nocookie.com/embed/${sermon.youtube_id}?rel=0&playsinline=1`} title={sermon.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
       ) : sermon.url ? (
-        <video className="video" src={sermon.url} controls playsInline preload="metadata" onPlay={player.pause} />
+        <Video url={sermon.url} path={sermon.video_path} onPlay={player.pause} />
       ) : (
         <div className="video placeholder">영상이 아직 없어요</div>
       )}
@@ -48,6 +49,29 @@ export function VideoCard({ sermon }: { sermon: Sermon }) {
   );
 }
 
+function Video({ url, path, onPlay }: { url: string; path: string | null; onPlay: () => void }) {
+  const { src, onError } = useResigned(url, path);
+  const position = useRef(0);
+  return (
+    <video
+      className="video"
+      src={src}
+      controls
+      playsInline
+      preload="metadata"
+      onPlay={onPlay}
+      onError={onError}
+      onTimeUpdate={(e) => e.currentTarget.currentTime > 0 && (position.current = e.currentTarget.currentTime)}
+      onLoadedMetadata={(e) => position.current > 0 && (e.currentTarget.currentTime = position.current)}
+    />
+  );
+}
+
+function SignedImage({ photo, alt, lazy }: { photo: Photo; alt: string; lazy?: boolean }) {
+  const { src, onError } = useResigned(photo.url, photo.path);
+  return <img src={src} alt={alt} loading={lazy ? 'lazy' : undefined} onError={onError} />;
+}
+
 export function PhotoGrid({ photos }: { photos: Photo[] }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
@@ -55,7 +79,7 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
       <div className="grid">
         {photos.map((p, i) => (
           <button key={p.id} onClick={() => setOpen(i)} aria-label={`사진 ${i + 1} 크게 보기`}>
-            <img src={p.url} alt="" loading="lazy" />
+            <SignedImage photo={p} alt="" lazy />
           </button>
         ))}
       </div>
@@ -92,7 +116,7 @@ function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onC
       <button className="round ghost close" onClick={onClose} aria-label="닫기">
         <Icon name="close" />
       </button>
-      <img src={photos[index]?.url} alt={`사진 ${index + 1}`} />
+      <SignedImage key={photos[index]?.id} photo={photos[index]} alt={`사진 ${index + 1}`} />
       <div className="album-nav">
         <button className="round ghost" onClick={() => move(-1)} aria-label="이전 사진">
           <Icon name="left" />

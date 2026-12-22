@@ -40,7 +40,7 @@ export function createSupabaseBackend(url: string, key: string, adminEmail: stri
         return Object.fromEntries((signed ?? []).flatMap((s) => (s.signedUrl && s.path ? [[s.path, s.signedUrl]] : [])));
       },
       URL_SECONDS * 1000,
-      10 * 60_000,
+      30 * 60_000, // 남은 시간이 이보다 짧으면 새로 받는다
     );
   const caches: Record<Role, ReturnType<typeof createUrlCache>> = { parent: signer(parent), admin: signer(admin) };
 
