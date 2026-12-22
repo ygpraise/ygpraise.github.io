@@ -2,9 +2,12 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { primaryKey, type Backend, type Role } from '../backend';
 import { rememberStorage } from './rememberStorage';
 import { xhrUpload } from './upload';
+import { createUrlCache } from './urlCache';
 
 const BUCKET = 'media';
 const PAGE = 1000;
+const FOLDERS = ['video', 'song', 'photo', 'intro'];
+const URL_SECONDS = 3600;
 
 const timedFetch: typeof fetch = (input, init) =>
   fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(15_000) });
@@ -29,7 +32,21 @@ export function createSupabaseBackend(url: string, key: string): Backend {
   const { parent, admin } = clients;
 
   const hasSession = async (client: SupabaseClient) => !!check(await client.auth.getSession()).session;
-  const signOut = async (client: SupabaseClient) => void (await client.auth.signOut({ scope: 'local' }));
+  const signer = (client: SupabaseClient) =>
+    createUrlCache(
+      async (paths) => {
+        const signed = check(await client.storage.from(BUCKET).createSignedUrls(paths, URL_SECONDS));
+        return Object.fromEntries((signed ?? []).flatMap((s) => (s.signedUrl && s.path ? [[s.path, s.signedUrl]] : [])));
+      },
+      URL_SECONDS * 1000,
+      10 * 60_000,
+    );
+  const caches: Record<Role, ReturnType<typeof createUrlCache>> = { parent: signer(parent), admin: signer(admin) };
+
+  async function signOut(client: SupabaseClient) {
+    caches[client === parent ? 'parent' : 'admin'].clear();
+    await client.auth.signOut({ scope: 'local' });
+  }
   async function restore(client: SupabaseClient, rpc: 'is_member' | 'is_admin') {
     if (!(await hasSession(client))) return false;
     if (check(await client.rpc(rpc))) return true;
@@ -66,12 +83,14 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     },
     async select<T>(role: Role, table: string) {
       const rows: T[] = [];
-      for (let from = 0; ; from += PAGE) {
+      // 서버의 최대 행 수가 PAGE보다 작아도 빠뜨리지 않도록 빈 페이지까지 읽는다
+      for (let from = 0; ; ) {
         const page = check(
           await clients[role].from(table).select('*').order(primaryKey(table as 'weeks')).range(from, from + PAGE - 1),
         ) as T[];
         rows.push(...page);
-        if (page.length < PAGE) return rows;
+        if (!page.length) return rows;
+        from += page.length;
       }
     },
     async insert(table, row) {
@@ -98,11 +117,22 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     },
     async removeFiles(paths) {
       check(await admin.storage.from(BUCKET).remove(paths));
+      caches.parent.forget(paths);
+      caches.admin.forget(paths);
     },
-    async urls(role, paths) {
-      if (!paths.length) return {};
-      const signed = check(await clients[role].storage.from(BUCKET).createSignedUrls(paths, 3600));
-      return Object.fromEntries((signed ?? []).flatMap((s) => (s.signedUrl && s.path ? [[s.path, s.signedUrl]] : [])));
+    urls: (role, paths, fresh) => caches[role].get(paths, fresh),
+    async listFiles() {
+      const files = [];
+      for (const folder of FOLDERS) {
+        for (let offset = 0; ; ) {
+          const page = check(await admin.storage.from(BUCKET).list(folder, { limit: PAGE, offset })) ?? [];
+          if (!page.length) break;
+          offset += page.length;
+          for (const f of page)
+            if (f.id) files.push({ path: `${folder}/${f.name}`, size: Number(f.metadata?.size ?? 0), created_at: f.created_at ?? '' });
+        }
+      }
+      return files;
     },
   };
 }

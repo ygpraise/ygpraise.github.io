@@ -22,5 +22,6 @@ export function indexedDbBlobs(name = 'praise-demo'): BlobStore {
     get: (path) => run('readonly', (s) => s.get(path)),
     put: async (path, blob) => void (await run('readwrite', (s) => s.put(blob, path))),
     delete: async (path) => void (await run('readwrite', (s) => s.delete(path))),
+    keys: async () => (await run('readonly', (s) => s.getAllKeys())).map(String),
   };
 }

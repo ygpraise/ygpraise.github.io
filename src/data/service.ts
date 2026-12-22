@@ -1,9 +1,13 @@
 import { generateCode, isCode } from '../domain/codes';
+import { isUncertain } from '../domain/errors';
 import { parseDay } from '../domain/dates';
 import { extensionOf, mimeOf, validateFile, type FileKind } from '../domain/files';
 import type { Content, Family, IntroPhoto, Notice, Photo, Sermon, Song } from '../domain/types';
 import { parseYouTubeId } from '../domain/youtube';
 import type { Backend, Progress, Role } from './backend';
+
+/** 방금 올라와 아직 DB에 기록 중일 수 있는 파일은 정리하지 않는다 */
+const ORPHAN_MIN_AGE_MS = 60 * 60_000;
 
 async function withUrls<T extends { path?: string }>(backend: Backend, role: Role, rows: T[]) {
   const urls = await backend.urls(role, rows.flatMap((r) => r.path ?? []));
@@ -20,8 +24,13 @@ async function loadContent(backend: Backend, role: Role): Promise<Content> {
   const videos = await backend.urls(role, weeks.flatMap((w) => w.video_path ?? []));
   return {
     sermons: weeks.map((w) => ({ ...w, url: w.video_path ? videos[w.video_path] : undefined })),
-    songs: await withUrls(backend, role, songs),
-    photos: await withUrls(backend, role, photos),
+    // DB가 돌려주는 순서(id)는 의미가 없으므로 여기서 정렬한다
+    songs: await withUrls(
+      backend,
+      role,
+      [...songs].sort((a, b) => b.sunday.localeCompare(a.sunday) || a.position - b.position || a.created_at.localeCompare(b.created_at)),
+    ),
+    photos: await withUrls(backend, role, [...photos].sort((a, b) => a.created_at.localeCompare(b.created_at))),
     notices: [...notices].sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at)),
   };
 }
@@ -38,6 +47,7 @@ export function createParent(backend: Backend) {
       isCode(code) ? backend.parent.signIn(code, remember) : ('invalid' as const),
     signOut: () => backend.parent.signOut(),
     loadContent: () => loadContent(backend, 'parent'),
+    refreshUrl: async (path: string) => (await backend.urls('parent', [path], true))[path] as string | undefined,
     async loadIntro(): Promise<string[]> {
       const uploaded = (await listIntro(backend, 'parent')).flatMap((p) => p.url ?? []);
       return uploaded.length ? uploaded : ((await backend.localIntro?.()) ?? []);
@@ -65,19 +75,39 @@ export function createAdmin(backend: Backend) {
     await backend.putFile(path, file.type ? file : new Blob([file], { type: mimeOf(meta) }), onProgress);
     return path;
   }
-  /** 파일을 올린 뒤 DB 저장이 실패하면 올린 파일을 지운다 */
+  /** DB에서 더는 쓰지 않는 파일 삭제. 실패해도 작업 자체는 성공이며 남은 파일은 "정리"로 지운다 */
+  const discard = (path: string) => backend.removeFiles([path]).catch(() => {});
+  /** 파일을 올린 뒤 DB 저장이 확실히 실패하면 올린 파일을 지운다 */
   async function uploadThen(path: string, save: () => Promise<void>) {
     try {
       await save();
     } catch (error) {
-      await backend.removeFiles([path]).catch(() => {});
+      if (!isUncertain(error)) await discard(path);
       throw error;
     }
   }
   async function remove(table: 'weeks' | 'songs' | 'photos' | 'intro_photos', id: string, path?: string | null) {
     await backend.delete(table, id);
-    if (path) await backend.removeFiles([path]);
+    if (path) await discard(path);
   }
+  async function storageUsage(now = Date.now()) {
+    if (!(await backend.admin.restore())) throw new Error('관리자 권한이 없어요. 다시 로그인해 주세요.');
+    // 파일 목록을 먼저 읽어야 그 뒤에 추가된 행의 파일을 지우지 않는다
+    const files = await backend.listFiles();
+    const [weeks, songs, photos, intro] = await Promise.all([
+      backend.select<Sermon>('admin', 'weeks'),
+      backend.select<Song>('admin', 'songs'),
+      backend.select<Photo>('admin', 'photos'),
+      backend.select<IntroPhoto>('admin', 'intro_photos'),
+    ]);
+    const used = new Set([...weeks.map((w) => w.video_path), ...[...songs, ...photos, ...intro].map((r) => r.path)]);
+    const old = (created: string) => now - Date.parse(created) > ORPHAN_MIN_AGE_MS;
+    return {
+      bytes: files.reduce((sum, f) => sum + f.size, 0),
+      orphans: files.filter((f) => !used.has(f.path) && old(f.created_at)).map((f) => f.path),
+    };
+  }
+
   async function addImage(table: 'photos' | 'intro_photos', folder: string, blob: Blob, row: object, onProgress?: Progress) {
     const path = await upload(folder, blob, 'image', onProgress);
     await uploadThen(path, () => backend.insert(table, { ...row, path }));
@@ -130,7 +160,7 @@ export function createAdmin(backend: Backend) {
       if (input.file) await uploadThen(video_path!, save);
       else await save();
       const old = previous?.video_path;
-      if (old && old !== video_path) await backend.removeFiles([old]);
+      if (old && old !== video_path) await discard(old);
     },
     deleteSermon: (s: Sermon) => remove('weeks', s.sunday, s.video_path),
 
@@ -160,6 +190,13 @@ export function createAdmin(backend: Backend) {
       await (input.id ? backend.update('notices', input.id, row) : backend.insert('notices', row));
     },
     deleteNotice: (id: string) => backend.delete('notices', id),
+
+    storageUsage,
+    async cleanStorage(now?: number) {
+      const { orphans } = await storageUsage(now);
+      if (orphans.length) await backend.removeFiles(orphans);
+      return orphans.length;
+    },
 
     listIntro: () => listIntro(backend, 'admin'),
     addIntro: (blob: Blob, onProgress?: Progress) => addImage('intro_photos', 'intro', blob, {}, onProgress),

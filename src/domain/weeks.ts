@@ -29,10 +29,10 @@ export function buildWeeks({ sermons, songs, photos, notices }: Content): Week[]
   return [...weeks.values()].sort((a, b) => b.sunday.localeCompare(a.sunday));
 }
 
-/** "이번 주": 다음 주일까지 올라온 것 중 가장 최신 주 (weeks는 최신순) */
+/** "이번 주": 다음 주일까지의 주 중 말씀·찬양·사진이 있는 가장 최신 주 (weeks는 최신순). 공지만 있는 주는 제외 */
 export function featuredWeek(weeks: Week[], day: string) {
   const limit = addDays(toSunday(day), 7);
-  return weeks.find((w) => w.sunday <= limit);
+  return weeks.find((w) => w.sunday <= limit && (w.sermon || w.songs.length || w.photos.length));
 }
 
 export function dayEntries({ sermons, songs, photos, notices }: Content) {

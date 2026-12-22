@@ -2,7 +2,7 @@ import { addDays, today, toSunday } from '../../domain/dates';
 import { primaryKey, type Backend, type Row, type Table } from '../backend';
 import { wavBlob } from './tone';
 
-export const DEMO_CODE = '123456';
+export const DEMO_CODE = 'PRAY2345';
 export const DEMO_ADMIN = { email: 'admin@demo.local', password: 'demo1234' };
 
 export type KV = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -10,6 +10,7 @@ export interface BlobStore {
   get(path: string): Promise<Blob | undefined>;
   put(path: string, blob: Blob): Promise<void>;
   delete(path: string): Promise<void>;
+  keys(): Promise<string[]>;
 }
 export interface Stores {
   local: KV;
@@ -34,6 +35,7 @@ export function memoryStores(): Stores {
       get: async (p) => map.get(p),
       put: async (p, b) => void map.set(p, b),
       delete: async (p) => void map.delete(p),
+      keys: async () => [...map.keys()],
     },
   };
 }
@@ -42,6 +44,7 @@ const DB = 'demo:db';
 const PARENT = 'demo:parent';
 const ADMIN = 'demo:admin';
 const FAILS = 'demo:fails';
+const UPLOADED = 'demo:uploaded';
 
 type Db = Record<Table, Row[]>;
 
@@ -93,6 +96,7 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
   };
   const activeFamily = (id: string | null) => read().families.find((f) => f.id === id && !f.revoked);
   const cache = new Map<string, string>();
+  const uploadedAt = (): Record<string, string> => JSON.parse(local.getItem(UPLOADED) ?? '{}');
 
   return {
     mode: 'demo',
@@ -166,6 +170,7 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
     async putFile(path, file, onProgress) {
       write(() => {});
       await blobs.put(path, file);
+      local.setItem(UPLOADED, JSON.stringify({ ...uploadedAt(), [path]: new Date().toISOString() }));
       onProgress?.(1);
     },
     async removeFiles(paths) {
@@ -174,6 +179,13 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
         await blobs.delete(path);
         cache.delete(path);
       }
+    },
+    async listFiles() {
+      write(() => {});
+      const times = uploadedAt();
+      return Promise.all(
+        (await blobs.keys()).map(async (path) => ({ path, size: (await blobs.get(path))?.size ?? 0, created_at: times[path] ?? '' })),
+      );
     },
     async urls(_role, paths) {
       const result: Record<string, string> = {};
