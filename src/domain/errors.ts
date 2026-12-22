@@ -9,10 +9,13 @@ const RULES: [RegExp, string][] = [
   [/anonymous sign-ins are disabled/i, '서버 설정이 필요해요. 선생님께 알려 주세요. (익명 로그인 꺼짐)'],
 ];
 
-/** 요청이 서버에 반영됐는지 알 수 없는 실패 */
-export function isUncertain(error: unknown) {
-  const e = (error ?? {}) as { name?: string; message?: string };
-  return NETWORK.test(`${e.name ?? ''} ${e.message ?? ''}`);
+// Postgres SQLSTATE(데이터 22, 제약 23, 권한·문법 42, raise P0)와 PostgREST 코드
+const REJECTED = /^(22|23|42|P0)[0-9A-Z]{3}$|^PGRST/;
+
+/** 서버가 저장을 확실히 거부한 경우. 그 밖의 실패는 반영됐을 수도 있다고 본다. */
+export function isRejected(error: unknown) {
+  const e = (error ?? {}) as { name?: string; code?: unknown };
+  return REJECTED.test(String(e.code ?? '')) || e.name === 'QuotaExceededError'; // 데모 저장 공간 부족
 }
 
 export function toMessage(error: unknown): string {

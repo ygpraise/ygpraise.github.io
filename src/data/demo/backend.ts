@@ -105,7 +105,7 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
     (remember ? local : session).setItem(key, value);
   };
   const write = (change: (db: Db) => void) => {
-    if (!isAdmin()) throw new Error('관리자 권한이 없어요.');
+    if (!isAdmin()) throw Object.assign(new Error('관리자 권한이 없어요.'), { code: '42501' });
     const db = read();
     change(db);
     local.setItem(DB, JSON.stringify(db));

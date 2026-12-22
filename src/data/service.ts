@@ -1,5 +1,5 @@
 import { ADMIN_CODE_LENGTH, generateCode, isCode, normalizeCode } from '../domain/codes';
-import { isUncertain } from '../domain/errors';
+import { isRejected } from '../domain/errors';
 import { parseDay } from '../domain/dates';
 import { extensionOf, mimeOf, validateFile, type FileKind } from '../domain/files';
 import type { Content, Family, IntroPhoto, Notice, Photo, Sermon, Song } from '../domain/types';
@@ -77,12 +77,12 @@ export function createAdmin(backend: Backend) {
   }
   /** DB에서 더는 쓰지 않는 파일 삭제. 실패해도 작업 자체는 성공이며 남은 파일은 "정리"로 지운다 */
   const discard = (path: string) => backend.removeFiles([path]).catch(() => {});
-  /** 파일을 올린 뒤 DB 저장이 확실히 실패하면 올린 파일을 지운다 */
+  /** 파일을 올린 뒤 서버가 저장을 거부하면 올린 파일을 지운다. 결과를 모르면 남겨 "정리"에 맡긴다. */
   async function uploadThen(path: string, save: () => Promise<void>) {
     try {
       await save();
     } catch (error) {
-      if (!isUncertain(error)) await discard(path);
+      if (isRejected(error)) await discard(path);
       throw error;
     }
   }
@@ -90,6 +90,10 @@ export function createAdmin(backend: Backend) {
     await backend.delete(table, id);
     if (path) await discard(path);
   }
+  /** 화면에 열려 있던 값은 낡았을 수 있으니 지우기 직전에 다시 읽는다 */
+  const currentSermon = async (sunday: string) =>
+    (await backend.select<Sermon>('admin', 'weeks')).find((w) => w.sunday === sunday);
+
   async function storageUsage(now = Date.now()) {
     if (!(await backend.admin.restore())) throw new Error('관리자 권한이 없어요. 다시 로그인해 주세요.');
     // 파일 목록을 먼저 읽어야 그 뒤에 추가된 행의 파일을 지우지 않는다
@@ -150,23 +154,27 @@ export function createAdmin(backend: Backend) {
     ) {
       const sunday = sundayOnly(input.sunday);
       const title = required(input.title, '말씀 제목을 입력해 주세요.');
-      let youtube_id = previous?.youtube_id ?? null;
-      let video_path = previous?.video_path ?? null;
-      if (input.file) {
-        video_path = await upload('video', input.file, 'video', onProgress);
-        youtube_id = null;
-      } else if (input.youtube?.trim()) {
-        youtube_id = parseYouTubeId(input.youtube);
-        if (!youtube_id) throw new Error('유튜브 링크를 확인해 주세요.');
-        video_path = null;
+      // previous는 화면이 열릴 때의 값이다. 새 파일이나 바뀐 링크가 있을 때만 영상을 교체한다.
+      const link = input.youtube?.trim();
+      const youtube_id = !input.file && link ? parseYouTubeId(link) : null;
+      if (!input.file && link && !youtube_id) throw new Error('유튜브 링크를 확인해 주세요.');
+      if (!input.file && (!youtube_id || youtube_id === previous?.youtube_id)) {
+        await backend.upsert('weeks', { sunday, title }); // 제목만: 영상 칸은 건드리지 않는다
+        return;
       }
-      const save = () => backend.upsert('weeks', { sunday, title, youtube_id, video_path });
-      if (input.file) await uploadThen(video_path!, save);
+      const video_path = input.file ? await upload('video', input.file, 'video', onProgress) : null;
+      let old: string | null | undefined;
+      const save = async () => {
+        old = (await currentSermon(sunday))?.video_path;
+        await backend.upsert('weeks', { sunday, title, youtube_id, video_path });
+      };
+      if (video_path) await uploadThen(video_path, save);
       else await save();
-      const old = previous?.video_path;
       if (old && old !== video_path) await discard(old);
     },
-    deleteSermon: (s: Sermon) => remove('weeks', s.sunday, s.video_path),
+    async deleteSermon({ sunday }: Sermon) {
+      await remove('weeks', sunday, (await currentSermon(sunday))?.video_path);
+    },
 
     async addSong(sunday: string, title: string, file: File, duration: number, position: number, onProgress?: Progress) {
       sundayOnly(sunday);
