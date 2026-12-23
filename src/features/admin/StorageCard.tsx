@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { adminService } from '../../data';
-import { ErrorText } from '../../ui/components';
+import { CardTitle, ErrorText } from '../../ui/components';
 import { useLoad } from '../../ui/hooks';
 import { useAction } from './shared';
 
@@ -14,7 +14,7 @@ export function StorageCard({ version }: { version: unknown }) {
   const { busy, act, status } = useAction(reload);
   return (
     <section className="card">
-      <h2>저장 공간</h2>
+      <CardTitle icon="storage">저장 공간</CardTitle>
       <ErrorText onRetry={reload}>{error}</ErrorText>
       {data && (
         <>

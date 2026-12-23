@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { adminService, mode } from '../../data';
 import { formatCode, shareText } from '../../domain/codes';
 import type { Family } from '../../domain/types';
-import { ErrorText, Loading } from '../../ui/components';
+import { CardTitle, ErrorText, Loading } from '../../ui/components';
+import { Icon } from '../../ui/icons';
 import { useLoad } from '../../ui/hooks';
 import { useAction } from './shared';
 
@@ -42,7 +43,7 @@ export function FamilyAdmin() {
   return (
     <>
       <form className="card" onSubmit={create}>
-        <h2>새 가정 코드</h2>
+        <CardTitle icon="users">새 가정 코드</CardTitle>
         <label htmlFor="family">가정 이름</label>
         <input id="family" placeholder="예: 하준이네" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} />
         <button className="btn primary wide" disabled={busy}>
@@ -57,12 +58,13 @@ export function FamilyAdmin() {
         <article className={`card ${f.revoked ? 'revoked' : ''}`} key={f.id}>
           <div className="between">
             <b>{f.label}</b>
-            {f.revoked && <span className="chip">중지됨</span>}
+            {f.revoked && <span className="chip love">중지됨</span>}
           </div>
           <div className="family-code">{formatCode(f.code)}</div>
           {!f.revoked && (
             <div className="actions">
               <button className="btn small primary" onClick={() => void copy(f)}>
+                <Icon name="copy" size={14} />
                 안내 복사
               </button>
               <button className="btn small" disabled={busy} onClick={() => rename(f)}>

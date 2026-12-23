@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { toMessage } from '../../domain/errors';
 import { useBusy } from '../../ui/hooks';
 import { ErrorText } from '../../ui/components';
+import { Icon } from '../../ui/icons';
 
 /** 작업 중에는 탭·날짜 전환을 막고 페이지를 닫을 때 경고한다 */
 export const LockContext = createContext({ locked: false, lock: () => () => {} });
@@ -90,9 +91,16 @@ export function useAction(reload: () => unknown) {
 export const confirmDelete = (what: string) => confirm(`${what}을(를) 삭제할까요? 되돌릴 수 없어요.`);
 
 export function FilePicker({ label, accept, multiple, disabled, onFiles }: { label: string; accept: string; multiple?: boolean; disabled?: boolean; onFiles: (files: File[]) => void }) {
+  // 파일 입력이 영역 전체를 덮어서 누르기와 끌어다 놓기를 모두 받는다
   return (
-    <label className={`btn yellow wide file ${disabled ? 'disabled' : ''}`}>
-      {label}
+    <label className={`dropzone ${disabled ? 'disabled' : ''}`}>
+      <span className="tile">
+        <Icon name="upload" />
+      </span>
+      <b>{label}</b>
+      <span className="hint" aria-hidden="true">
+        눌러서 고르거나 파일을 끌어다 놓으세요
+      </span>
       <input
         type="file"
         accept={accept}
@@ -108,13 +116,31 @@ export function FilePicker({ label, accept, multiple, disabled, onFiles }: { lab
   );
 }
 
-export function Thumbs({ items, disabled, onDelete }: { items: { id: string; url?: string }[]; disabled: boolean; onDelete: (i: number) => void }) {
+interface ThumbsProps {
+  items: { id: string; url?: string }[];
+  disabled: boolean;
+  onDelete: (i: number) => void;
+  onMove?: (from: number, to: number) => void;
+}
+
+export function Thumbs({ items, disabled, onDelete, onMove }: ThumbsProps) {
   return (
     <div className="grid">
       {items.map((item, i) => (
         <figure key={item.id}>
           <img src={item.url} alt={`사진 ${i + 1}`} loading="lazy" />
+          {onMove && (
+            <div className="move">
+              <button className="btn small" disabled={disabled || i === 0} onClick={() => onMove(i, i - 1)} aria-label={`사진 ${i + 1} 앞으로 옮기기`}>
+                <Icon name="left" size={16} />
+              </button>
+              <button className="btn small" disabled={disabled || i === items.length - 1} onClick={() => onMove(i, i + 1)} aria-label={`사진 ${i + 1} 뒤로 옮기기`}>
+                <Icon name="right" size={16} />
+              </button>
+            </div>
+          )}
           <button className="btn small danger" disabled={disabled} onClick={() => confirmDelete('이 사진') && onDelete(i)}>
+            <Icon name="trash" size={14} />
             삭제
           </button>
         </figure>

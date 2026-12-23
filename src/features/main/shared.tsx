@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, dayLabel } from '../../domain/dates';
-import type { Notice, Photo, Sermon, Song } from '../../domain/types';
+import type { Chant, Notice, Photo, Sermon, Song } from '../../domain/types';
 import { usePlayer } from '../../player/PlayerContext';
-import { Icon } from '../../ui/components';
+import { Icon } from '../../ui/icons';
+import { Emblem } from '../brand/Emblem';
 import { useResigned } from './useResigned';
 
 export function SongList({ songs }: { songs: Song[] }) {
@@ -11,18 +12,31 @@ export function SongList({ songs }: { songs: Song[] }) {
     <>
       {songs.map((s, i) => (
         <button key={s.id} className={`row ${player.song?.id === s.id ? 'on' : ''}`} onClick={() => player.play(songs, i)}>
-          <span className="round">
-            <Icon name={player.song?.id === s.id && player.playing ? 'pause' : 'play'} />
+          <span className={`track t${i % 3}`}>
+            {player.song?.id === s.id && player.playing ? (
+              <span className="eq" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              <Icon name="note" size={20} />
+            )}
           </span>
-          <b className="grow">{s.title}</b>
-          <span className="mute">{s.duration ? clock(s.duration) : ''}</span>
+          <span className="grow">
+            <b>{s.title}</b>
+            <span className="mute">{s.duration ? clock(s.duration) : ''}</span>
+          </span>
+          <span className="go">
+            <Icon name={player.song?.id === s.id && player.playing ? 'pause' : 'play'} size={18} />
+          </span>
         </button>
       ))}
     </>
   );
 }
 
-export function VideoCard({ sermon }: { sermon: Sermon }) {
+export function VideoCard({ video, kind }: { video: Sermon | Chant; kind: '말씀 영상' | '첸트 영상' }) {
   const player = usePlayer();
   const frame = useRef<HTMLIFrameElement>(null);
   const { pause } = player;
@@ -33,17 +47,23 @@ export function VideoCard({ sermon }: { sermon: Sermon }) {
     return () => removeEventListener('blur', onBlur);
   }, [pause]);
   return (
-    <section className="card flush">
-      {sermon.youtube_id ? (
-        <iframe ref={frame} className="video" src={`https://www.youtube-nocookie.com/embed/${sermon.youtube_id}?rel=0&playsinline=1`} title={sermon.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
-      ) : sermon.url ? (
-        <Video key={sermon.video_path} url={sermon.url} path={sermon.video_path} onPlay={player.pause} />
+    <section className="card flush hero">
+      {video.youtube_id ? (
+        <iframe ref={frame} className="video" src={`https://www.youtube-nocookie.com/embed/${video.youtube_id}?rel=0&playsinline=1`} title={video.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
+      ) : video.url ? (
+        <Video key={video.video_path} url={video.url} path={video.video_path} onPlay={player.pause} />
       ) : (
-        <div className="video placeholder">영상이 아직 없어요</div>
+        <div className="video placeholder">
+          <Emblem size={64} />
+          영상이 아직 없어요
+        </div>
       )}
       <div className="card-body">
-        <b>말씀 영상</b>
-        <div className="mute">{sermon.title}</div>
+        <Emblem size={44} />
+        <div className="grow">
+          <span className="kicker">{kind}</span>
+          <b>{video.title}</b>
+        </div>
       </div>
     </section>
   );
@@ -67,12 +87,14 @@ function Video({ url, path, onPlay }: { url: string; path: string | null; onPlay
   );
 }
 
-function SignedImage({ photo, alt, lazy }: { photo: Photo; alt: string; lazy?: boolean }) {
+type Picture = Pick<Photo, 'id' | 'path' | 'url'>;
+
+function SignedImage({ photo, alt, lazy }: { photo: Picture; alt: string; lazy?: boolean }) {
   const { src, onError } = useResigned(photo.url, photo.path);
   return <img src={src} alt={alt} loading={lazy ? 'lazy' : undefined} onError={onError} />;
 }
 
-export function PhotoGrid({ photos }: { photos: Photo[] }) {
+export function PhotoGrid({ photos }: { photos: Picture[] }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <>
@@ -88,7 +110,7 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
   );
 }
 
-function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onClose: () => void }) {
+function Album({ photos, start, onClose }: { photos: Picture[]; start: number; onClose: () => void }) {
   const [selected, setIndex] = useState(start);
   // 열어 둔 사이에 사진이 삭제될 수 있다
   const index = Math.min(selected, photos.length - 1);
@@ -138,13 +160,14 @@ function Album({ photos, start, onClose }: { photos: Photo[]; start: number; onC
 
 export function NoticeCard({ notice, isNew }: { notice: Notice; isNew?: boolean }) {
   return (
-    <article className="card">
+    <article className="card notice">
       <div className="between">
-        <span className="mute">{dayLabel(notice.day)}</span>
-        {isNew && <span className="chip">새 공지</span>}
+        <span className="date">{dayLabel(notice.day)}</span>
+        {isNew && <span className="chip love">새 공지</span>}
       </div>
       <h3>{notice.title}</h3>
       {notice.body && <p className="mute pre">{notice.body}</p>}
+      {!!notice.photos?.length && <PhotoGrid photos={notice.photos} />}
     </article>
   );
 }

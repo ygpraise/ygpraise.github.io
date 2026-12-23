@@ -1,0 +1,106 @@
+/* 부모 화면: 상단, 이번 주, 모아보기, 공지, 하단 탭 */
+.screen { max-width: var(--col); margin: 0 auto; padding: calc(var(--space-3) + var(--pad-top)) var(--space-5) calc(var(--space-6) + var(--pad-bottom)); }
+.page { padding-bottom: calc(190px + var(--pad-bottom)); animation: rise 0.45s var(--spring); }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); min-height: 48px; margin-bottom: var(--space-3); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-l); }
+.heading { position: relative; display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); padding: var(--space-4) var(--space-4); overflow: hidden; border: 2px solid var(--surface); border-radius: var(--radius-l); background: linear-gradient(115deg, var(--accent-soft), var(--love-soft)); box-shadow: var(--shadow-1); }
+.heading > * { position: relative; }
+.heading h1 { margin: 2px 0 0; font-size: var(--text-xl); }
+/* 카드 안의 장식은 가장자리에 작게 */
+.heading .decor, .calendar-head .decor { position: absolute; inset: 0; opacity: 0.55; }
+.heading .deco:not(.d1, .d4, .d6), .calendar-head .deco:not(.d3, .d4) { display: none; }
+.heading .deco.d1 { top: 6px; left: auto; right: 34px; width: 16px; }
+.heading .deco.d4 { top: auto; bottom: 8px; right: 8px; width: 14px; }
+.heading .deco.d6 { top: 12px; right: 6px; width: 10px; }
+
+.banner { display: flex; align-items: center; gap: var(--space-3); width: 100%; margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--shadow-1); text-align: left; }
+.banner b { margin-top: 2px; }
+
+.hero { border: 0; box-shadow: var(--shadow-2); }
+.video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #221c38; }
+.placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: #fff; font-size: var(--text-s); }
+.card-body { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: linear-gradient(120deg, var(--love-soft), var(--surface) 75%); }
+.card-body b { display: block; font-size: var(--text-l); line-height: 1.35; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-bottom: var(--space-3); }
+.two .btn { padding-inline: var(--space-2); font-size: var(--text-s); }
+.row { display: flex; align-items: center; gap: var(--space-3); width: calc(100% + 16px); min-height: 68px; margin: 0 -8px; padding: var(--space-2); border: 0; border-radius: var(--radius-m); background: none; text-align: left; transition: transform 0.18s var(--spring), background 0.2s; }
+.row b { display: block; line-height: 1.4; }
+.row .mute { display: block; }
+.row.on { background: var(--primary-soft); }
+.row.on .mute { color: var(--ink); }
+.track { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: var(--love-soft); color: var(--love); font-weight: 800; }
+.track.t1 { background: var(--primary-soft); color: var(--primary); }
+.track.t2 { background: var(--accent-soft); color: var(--ink); }
+.row.on .track { background: var(--primary); color: var(--on-primary); }
+.go { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); }
+.row.on .go { background: var(--surface); }
+.eq { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.eq i { width: 4px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: eq 0.7s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-delay: -0.4s; }
+.eq i:nth-child(3) { animation-delay: -0.2s; }
+@keyframes eq { from { transform: scaleY(0.3); } }
+
+.notice h3 { margin: var(--space-2) 0 var(--space-1); }
+.notice p { margin: 0; }
+.date { color: var(--mute); font-size: var(--text-s); font-weight: 700; }
+
+.chips { display: flex; gap: var(--space-2); overflow-x: auto; padding: 2px 0 var(--space-4); scrollbar-width: none; }
+.chips button { flex: none; min-width: 72px; min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--surface); box-shadow: var(--shadow-1); color: var(--mute); font-weight: 700; }
+.chips button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+.week-card { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); }
+.week-card b, .week-card .mute { display: block; }
+.week-card.current { border-color: var(--love); }
+.date-tile { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 18px; background: var(--surface-2); font-size: var(--text-l); font-weight: 800; line-height: 1.1; }
+.date-tile small { color: var(--mute); font-size: var(--text-xs); font-weight: 700; }
+.week-card.current .date-tile { background: var(--love-soft); }
+.turn { display: flex; transition: transform 0.35s var(--spring); }
+.turn.down { transform: rotate(90deg); }
+.month-body { margin: 0 0 var(--space-6); animation: rise 0.35s var(--spring); }
+.month-body h2 { margin: 0 var(--space-1) var(--space-3); font-size: var(--text-m); }
+
+.calendar-card { padding: 0; overflow: hidden; }
+.calendar-head { position: relative; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3); background: linear-gradient(115deg, var(--accent-soft), var(--love-soft)); }
+.calendar-head > button { position: relative; width: 44px; height: 44px; background: var(--surface); }
+.calendar-head h2 { position: relative; display: flex; align-items: center; gap: var(--space-2); margin: 0; white-space: nowrap; }
+.calendar-head .deco.d3 { top: 16px; left: 21%; width: auto; }
+.calendar-head .deco.d4 { top: auto; bottom: 6px; right: 22%; width: 13px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; padding: var(--space-2) var(--space-3) var(--space-3); }
+.calendar .weekday { display: flex; align-items: center; justify-content: center; height: 30px; color: var(--mute); font-size: var(--text-xs); font-weight: 700; }
+.calendar .weekday:first-child { color: var(--love); }
+.calendar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; line-height: 1; }
+.calendar button b { font-size: var(--text-s); font-weight: 600; }
+.calendar button .icon { color: var(--love); fill: currentColor; }
+.calendar button i { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+.calendar button.today b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.calendar .in-week { background: var(--love-soft); }
+.calendar .in-week:nth-child(7n + 1) { border-radius: 16px 0 0 16px; }
+.calendar .in-week:nth-child(7n) { border-radius: 0 16px 16px 0; }
+.calendar button[aria-pressed='true'] { border-radius: 16px; background: var(--love); color: var(--on-love); }
+.calendar button[aria-pressed='true'] .icon { color: var(--on-love); }
+.calendar button[aria-pressed='true'] i { background: var(--on-love); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.grid > button { padding: 0; border: 0; border-radius: var(--radius-s); background: none; transition: transform 0.2s var(--spring); }
+.grid > button:active { transform: scale(0.95); }
+.grid figure { margin: 0; text-align: center; }
+.grid figure .btn { width: 100%; margin-top: var(--space-1); }
+.grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-s); background: var(--surface-2); }
+
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; max-width: var(--col); margin: 0 auto; padding: var(--space-6) var(--space-3) calc(var(--space-3) + var(--pad-bottom)); background: linear-gradient(transparent, var(--bg) 70%); pointer-events: none; }
+.dock > * { pointer-events: auto; }
+nav { display: flex; gap: var(--space-1); padding: 6px; border-radius: 30px; background: var(--surface); box-shadow: var(--shadow-2); }
+nav button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; border: 0; border-radius: 24px; background: none; color: var(--mute); font-size: var(--text-xs); font-weight: 700; transition: background 0.3s, color 0.3s; }
+nav button[aria-current] { background: var(--love-soft); color: var(--love); }
+.dot { position: absolute; top: 9px; left: calc(50% + 9px); width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--love); box-sizing: content-box; }
+
+/* 달력 바로 아래의 주간 제목은 낮게 해서 자료가 빨리 보이게 한다 */
+.calendar-card ~ .heading { margin-top: 0; padding-block: var(--space-3); }
+.calendar-card ~ .heading > .emblem { width: 40px; height: 40px; }
+@media (max-width: 360px) {
+  .screen { padding-inline: var(--space-4); }
+  .calendar-head h2 { gap: var(--space-1); font-size: var(--text-l); }
+  .calendar-head h2 .emblem { display: none; }
+  .calendar { padding-inline: var(--space-2); }
+  .two { grid-template-columns: 1fr; }
+}

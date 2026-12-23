@@ -1,6 +1,9 @@
 import { useRef } from 'react';
 import { clock } from '../domain/dates';
-import { ErrorText, Icon } from '../ui/components';
+import { Decor } from '../features/brand/Decor';
+import { Emblem } from '../features/brand/Emblem';
+import { ErrorText } from '../ui/components';
+import { Icon } from '../ui/icons';
 import { usePlayer } from './PlayerContext';
 
 const PlayButton = ({ className, size }: { className: string; size?: number }) => {
@@ -17,6 +20,7 @@ export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
   if (!song) return null;
   return (
     <div className="mini">
+      <Emblem size={40} />
       <button className="mini-title" onClick={onOpen} aria-label="재생 화면 열기">
         <b>{error || song.title}</b>
         <span className="bar">
@@ -40,7 +44,8 @@ export function FullPlayer({ onClose, onKid }: { onClose: () => void; onKid: () 
         <Icon name="left" /> 돌아가기
       </button>
       <div className="art">
-        <Icon name="note" size={120} />
+        <Decor />
+        <Emblem size={170} flag />
       </div>
       <h2>{song.title}</h2>
       <p className="mute">유치부 찬양</p>
@@ -59,7 +64,8 @@ export function FullPlayer({ onClose, onKid }: { onClose: () => void; onKid: () 
           <Icon name="next" size={28} />
         </button>
       </div>
-      <button className="btn yellow wide" onClick={onKid}>
+      <button className="btn accent wide" onClick={onKid}>
+        <Icon name="smile" size={20} />
         아이 모드
       </button>
       {queue.length > 1 && (
@@ -67,7 +73,8 @@ export function FullPlayer({ onClose, onKid }: { onClose: () => void; onKid: () 
           <b className="mute">재생 목록</b>
           {queue.map((s, i) => (
             <button key={s.id} className={`row ${i === index ? 'on' : ''}`} onClick={() => play(queue, i, loop)}>
-              {s.title}
+              <span className="track">{i + 1}</span>
+              <span className="grow">{s.title}</span>
             </button>
           ))}
         </section>
@@ -77,7 +84,7 @@ export function FullPlayer({ onClose, onKid }: { onClose: () => void; onKid: () 
 }
 
 export function KidMode({ onClose }: { onClose: () => void }) {
-  const { song, restart, next, error } = usePlayer();
+  const { song, playing, restart, next, error } = usePlayer();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cancel = () => clearTimeout(timer.current);
   return (
@@ -96,17 +103,19 @@ export function KidMode({ onClose }: { onClose: () => void }) {
           나가기 (길게 누르기)
         </button>
       </div>
-      <div className="disc">
-        <Icon name="note" size={110} />
+      <div className={playing ? 'disc playing' : 'disc'}>
+        <Emblem size={150} flag />
       </div>
       <h1>{song?.title}</h1>
       <ErrorText>{error}</ErrorText>
       <PlayButton className="round kid-play" size={64} />
       <div className="kid-buttons">
         <button className="btn" onClick={restart}>
+          <Icon name="restart" />
           다시 듣기
         </button>
         <button className="btn" onClick={next}>
+          <Icon name="next" />
           다음 곡
         </button>
       </div>

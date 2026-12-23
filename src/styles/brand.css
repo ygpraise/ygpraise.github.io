@@ -1,0 +1,85 @@
+/* 상징, 로그인 전 화면, 사진 인트로 */
+.emblem { flex: none; overflow: visible; }
+.emblem .rim { fill: #ffc94a; }
+.emblem .heart { fill: #e0486a; }
+.emblem .cross { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; }
+.emblem .pole { fill: none; stroke: #c98a12; stroke-width: 5; stroke-linecap: round; }
+.emblem .pennant { fill: #3b5bdb; }
+
+.gate, .intro { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; max-width: var(--col); margin: 0 auto; overflow: hidden; background: var(--glow); }
+
+.stage { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; padding: var(--pad-top) var(--space-5) 0; text-align: center; }
+.lockup { display: flex; flex-direction: column; align-items: center; }
+.lockup .emblem { width: min(132px, 34vw, 17dvh); height: auto; margin-bottom: var(--space-3); filter: drop-shadow(0 14px 22px rgb(184 38 80 / 0.22)); animation: pop 0.8s var(--spring) backwards; }
+/* 글꼴이 준비된 뒤에 제목, 태그라인 순서로 천천히 떠오른다 (위치·크기는 그대로, 투명도와 이동만) */
+.titles { opacity: 0; }
+.titles.ready { opacity: 1; }
+.titles h1 { margin-bottom: var(--space-1); font-size: clamp(1.75rem, 9vw, 2.5rem); }
+.titles.ready h1 { animation: enter 0.8s 0.1s ease-out both; }
+.titles.ready .tagline { animation: enter 1.1s 0.45s ease-out both; }
+.tagline { margin: 0; color: var(--love); font-family: var(--font-display); font-size: var(--text-l); }
+.decor { position: absolute; inset: var(--pad-top) 0 0; pointer-events: none; }
+.deco { position: absolute; display: flex; animation: float 4s ease-in-out infinite alternate; }
+.deco > svg { display: block; }
+.d1 { top: 14%; left: 12%; width: 26px; color: var(--accent); }
+.d2 { top: 20%; right: 12%; color: var(--primary); animation-delay: -1.2s; }
+.d3 { top: 58%; left: 8%; color: var(--love); animation-delay: -2.4s; }
+.d4 { top: 66%; right: 10%; width: 18px; color: var(--accent); animation-delay: -0.6s; }
+.d5 { top: 36%; left: 6%; color: var(--primary); opacity: 0.6; animation-delay: -3s; }
+.d6 { top: 42%; right: 7%; width: 14px; color: var(--love); opacity: 0.7; animation-delay: -1.8s; }
+
+/* 사진과 제목 */
+.slideshow { display: flex; flex: 1; width: 100%; min-height: 0; flex-direction: column; padding: var(--space-4) 0; animation: fade 0.5s ease-out; }
+.paper { position: relative; flex: 1; min-height: 0; margin-bottom: var(--space-4); overflow: hidden; border: 6px solid var(--surface); border-radius: 32px; background: var(--surface-2); box-shadow: var(--shadow-2); }
+.slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0.7s ease-in-out; }
+.slide.on { opacity: 1; }
+.slide img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slide .backdrop { object-fit: cover; filter: blur(22px) brightness(1.08); transform: scale(1.15); }
+.slide .photo { object-fit: contain; transition: transform 2.7s ease-out; }
+.slide.on .photo { transform: scale(1.03); }
+
+/* 시트는 배경 위에 겹친다. 배경은 시트에 가리지 않는 위쪽에 고정한다. */
+.gate { overflow: clip; }
+.gate .stage { flex: none; height: 50%; cursor: pointer; }
+/* 시트가 올라오기 전까지 아래쪽을 채우는 상징 (시트에 가려진다) */
+.emblem-under { position: absolute; left: 0; right: 0; bottom: 16%; display: flex; justify-content: center; pointer-events: none; animation: pop 0.8s 0.2s var(--spring) backwards; }
+.sheet-slot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; flex-direction: column; transform: translateY(105%); transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.2s ease-out; }
+.gate.open .sheet-slot { transform: none; }
+.bottom-sheet { min-height: 0; overflow: auto; padding: var(--space-3) var(--space-5) calc(var(--space-3) + var(--pad-bottom)); border-radius: 32px 32px 0 0; background: var(--surface); box-shadow: var(--shadow-2); outline: none; }
+.grabber { display: block; width: 40px; height: 5px; margin: 0 auto var(--space-3); border-radius: var(--radius-full); background: var(--line); }
+.code-field { position: relative; margin: var(--space-3) 0 0; }
+input.code-input { min-height: 64px; padding-inline: 44px !important; font-size: clamp(1.25rem, 6vw, 1.5rem); font-weight: 800; letter-spacing: 0.06em !important; text-align: center; text-transform: uppercase; }
+input.code-input.masked { -webkit-text-security: disc; }
+.reveal { position: absolute; top: 50%; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; color: var(--mute); transform: translateY(-50%); }
+.bottom-sheet .btn.wide { margin-top: var(--space-1); }
+.bottom-sheet h2 { text-align: center; }
+.bottom-sheet .info { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-xs); text-align: center; }
+.bottom-sheet .demo { margin: var(--space-2) 0 0; }
+.bottom-sheet .church { padding-top: var(--space-2); }
+.sheet-links { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-4); }
+
+.church { display: flex; flex: none; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-3) 0 0; color: var(--mute); font-size: var(--text-s); font-weight: 600; }
+.church img { width: 28px; height: 28px; object-fit: contain; opacity: 0.6; }
+
+.intro { z-index: 30; padding: var(--pad-top) 0 calc(var(--space-5) + var(--pad-bottom)); cursor: pointer; }
+.intro .slideshow { padding-top: 64px; }
+.skip { position: absolute; top: calc(var(--space-3) + var(--pad-top)); right: var(--space-4); z-index: 2; min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--surface); box-shadow: var(--shadow-1); color: var(--mute); font-size: var(--text-s); font-weight: 700; }
+
+@media (max-height: 640px) {
+  .lockup .emblem { width: min(64px, 9dvh); margin-bottom: 0; }
+  .titles h1 { margin-bottom: 0; font-size: 1.375rem; }
+  .tagline { font-size: var(--text-s); }
+  .deco { display: none; }
+  .gate .stage { height: 44%; }
+  .bottom-sheet { max-height: 56dvh; }
+  .gate .emblem-under { display: none; }
+  .slideshow { padding: var(--space-2) 0; }
+  .paper { margin-bottom: var(--space-1); border-width: 3px; border-radius: 18px; }
+  .bottom-sheet h2 { font-size: var(--text-l); }
+  .grabber { display: none; }
+  input.code-input { min-height: 54px; }
+}
+
+@keyframes pop { from { opacity: 0; transform: scale(0.5) rotate(-8deg); } }
+@keyframes float { to { transform: translateY(-12px) rotate(8deg); } }
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } }

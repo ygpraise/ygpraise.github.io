@@ -1,6 +1,12 @@
 const NETWORK = /failed to fetch|networkerror|load failed|network request failed|timeout|timed out|aborterror|gateway|upstream/i;
 
+const OUTDATED = /could not find the table|relation "[^"]+" does not exist|bucket not found/i;
+
+/** 새 schema.sql을 아직 실행하지 않아 테이블이 없는 경우 */
+export const isMissingTable = (error: unknown) => ['PGRST205', '42P01'].includes(String((error as { code?: unknown })?.code));
+
 const RULES: [RegExp, string][] = [
+  [OUTDATED, '서버 설정이 최신이 아니에요. Supabase에서 supabase/schema.sql을 다시 실행해 주세요.'],
   [NETWORK, '인터넷 연결을 확인하고 다시 시도해 주세요.'],
   [/invalid login credentials/i, '선생님 코드가 맞지 않아요.'],
   [/429|rate limit|too many requests/i, '여러 번 시도해서 잠시 막혔어요. 잠시 뒤에 다시 시도해 주세요.'],

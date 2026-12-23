@@ -1,4 +1,4 @@
-export type Table = 'families' | 'weeks' | 'songs' | 'photos' | 'notices' | 'intro_photos';
+export type Table = 'families' | 'weeks' | 'songs' | 'photos' | 'notices' | 'intro_photos' | 'intro_public' | 'chants' | 'notice_photos';
 export type Role = 'parent' | 'admin';
 export type RedeemResult = 'ok' | 'invalid' | 'rate_limited';
 export type Progress = (ratio: number) => void;
@@ -24,7 +24,7 @@ export interface Backend {
     signOut(): Promise<void>;
   };
   select<T>(role: Role, table: Table): Promise<T[]>;
-  insert(table: Table, row: Row): Promise<void>;
+  insert(table: Table, row: Row | Row[]): Promise<void>;
   upsert(table: Table, row: Row): Promise<void>;
   update(table: Table, id: string, patch: Row): Promise<void>;
   delete(table: Table, id: string): Promise<void>;

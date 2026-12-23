@@ -24,3 +24,14 @@ export const monthLabel = (month: string) => `${month.slice(0, 4)}년 ${Number(m
 export const dayLabel = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`;
 export const clock = (seconds: number) =>
   Number.isFinite(seconds) && seconds > 0 ? `${Math.floor(seconds / 60)}:${pad(Math.floor(seconds % 60))}` : '0:00';
+
+/** 달력 칸: 1일 앞의 빈칸(null) 뒤에 그 달의 날짜가 이어진다 */
+export function monthCells(month: string): (string | null)[] {
+  const first = parseDay(`${month}-01`);
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return [...Array<null>(first.getDay()).fill(null), ...Array.from({ length }, (_, i) => `${month}-${pad(i + 1)}`)];
+}
+export const shiftMonth = (month: string, by: number) => {
+  const first = parseDay(`${month}-01`);
+  return ymd(new Date(first.getFullYear(), first.getMonth() + by, 1)).slice(0, 7);
+};

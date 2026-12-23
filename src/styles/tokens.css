@@ -1,0 +1,73 @@
+/* 디자인 토큰: 사랑(코랄) · 용기(로열블루) · 기쁨(해님 금색), 크림 바탕 */
+:root {
+  --bg: #fff6ea;
+  --surface: #ffffff;
+  --surface-2: #fbf0e2;
+  --ink: #261f3d;
+  --mute: #635a73;
+  --line: #f0e2d0;
+  --primary: #2c4bc4;
+  --on-primary: #ffffff;
+  --primary-soft: #e8ecff;
+  --love: #b82650;
+  --on-love: #ffffff;
+  --love-soft: #ffe7eb;
+  --accent: #ffc94a;
+  --on-accent: #3a2600;
+  --accent-soft: #fff0c4;
+  --danger: #b3261e;
+
+  --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-display: 'Jua', var(--font);
+  --text-xs: 0.8125rem;
+  --text-s: 0.9375rem;
+  --text-m: 1.0625rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+
+  --radius-s: 12px;
+  --radius-m: 18px;
+  --radius-l: 26px;
+  --radius-full: 999px;
+
+  --shadow-1: 0 1px 2px rgb(94 58 30 / 0.05), 0 8px 24px rgb(94 58 30 / 0.07);
+  --shadow-2: 0 2px 6px rgb(94 58 30 / 0.08), 0 18px 44px rgb(94 58 30 / 0.16);
+
+  /* 인트로의 따뜻한 빛. 모든 화면이 함께 쓴다 */
+  --glow: radial-gradient(120% 55% at 50% 0%, var(--accent-soft), transparent 70%), radial-gradient(90% 60% at 100% 100%, var(--love-soft), transparent 70%), radial-gradient(90% 60% at 0% 80%, var(--primary-soft), transparent 70%), var(--bg);
+  --spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --col: 480px;
+  --pad-top: env(safe-area-inset-top, 0px);
+  --pad-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14111f;
+    --surface: #1f1b2e;
+    --surface-2: #2a2540;
+    --ink: #f6f1fb;
+    --mute: #bab2cb;
+    --line: #342e4a;
+    --primary: #9fb2ff;
+    --on-primary: #101a52;
+    --primary-soft: #272d55;
+    --love: #ff94ab;
+    --on-love: #4a0718;
+    --love-soft: #44202f;
+    --accent: #ffcf5c;
+    --accent-soft: #3a301a;
+    --danger: #ffb4ab;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+    --shadow-2: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px rgb(0 0 0 / 0.45);
+    color-scheme: dark;
+  }
+}

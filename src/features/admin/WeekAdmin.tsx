@@ -2,10 +2,14 @@ import { useContext, useState, type FormEvent } from 'react';
 import { adminService } from '../../data';
 import { today, toSunday, weekLabel } from '../../domain/dates';
 import { validateFile } from '../../domain/files';
+import { reorder } from '../../domain/order';
 import type { Content, Sermon, Song } from '../../domain/types';
 import { buildWeeks } from '../../domain/weeks';
 import { resizeImage } from '../../media/image';
+import { CardTitle } from '../../ui/components';
+import { Icon } from '../../ui/icons';
 import { audioDuration } from '../../media/audio';
+import { ChantAdmin } from './ChantAdmin';
 import { confirmDelete, FilePicker, LockContext, Thumbs, useAction } from './shared';
 
 interface Props {
@@ -27,6 +31,7 @@ export function WeekAdmin({ content, reload }: Props) {
         </p>
       </section>
       <SermonForm key={sunday} sunday={sunday} sermon={week?.sermon} reload={reload} />
+      <ChantAdmin key={`c${sunday}`} sunday={sunday} chants={content.chants.filter((c) => c.sunday === sunday)} missing={content.chantsMissing} reload={reload} />
       <Songs key={`s${sunday}`} sunday={sunday} songs={week?.songs ?? []} reload={reload} />
       <Photos key={`p${sunday}`} sunday={sunday} photos={week?.photos ?? []} reload={reload} />
     </>
@@ -69,7 +74,7 @@ function SermonForm({ sunday, sermon, reload }: { sunday: string; sermon?: Sermo
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>말씀 영상</h2>
+      <CardTitle icon="video">말씀 영상</CardTitle>
       <p className="mute">현재 영상: {current}</p>
       <label htmlFor="sermon-title">말씀 제목</label>
       <input id="sermon-title" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
@@ -77,9 +82,11 @@ function SermonForm({ sunday, sermon, reload }: { sunday: string; sermon?: Sermo
       <input id="youtube" inputMode="url" placeholder="https://youtu.be/..." value={youtube} disabled={!!file} onChange={(e) => setYoutube(e.target.value)} />
       <FilePicker label={file ? `선택됨: ${file.name}` : '또는 영상 파일 선택 (50MB 이하)'} accept="video/mp4,video/quicktime,video/webm" disabled={busy} onFiles={pick} />
       {status}
-      <button className="btn primary wide" disabled={busy}>
-        말씀 저장
-      </button>
+      <div className="sticky-actions">
+        <button className="btn primary wide" disabled={busy}>
+          말씀 저장
+        </button>
+      </div>
       {sermon && (
         <button type="button" className="btn danger wide" disabled={busy} onClick={() => confirmDelete('말씀 영상') && void act(async () => {
           await adminService.deleteSermon(sermon);
@@ -108,14 +115,12 @@ function Songs({ sunday, songs, reload }: { sunday: string; songs: Song[]; reloa
   };
   const move = (from: number, to: number) =>
     void act(async () => {
-      const order = [...songs];
-      order.splice(to, 0, ...order.splice(from, 1));
-      for (const [i, s] of order.entries()) if (s.position !== i + 1) await adminService.updateSong(s.id, { position: i + 1 });
+      for (const { id, position } of reorder(songs, from, to)) await adminService.updateSong(id, { position });
     }, '순서를 바꿨어요.');
 
   return (
     <section className="card">
-      <h2>찬양 음원</h2>
+      <CardTitle icon="note">찬양 음원</CardTitle>
       {songs.length === 0 && <p className="mute">아직 곡이 없어요.</p>}
       {songs.map((s, i) => (
         <div className="item" key={s.id}>
@@ -128,9 +133,11 @@ function Songs({ sunday, songs, reload }: { sunday: string; songs: Song[]; reloa
           />
           <div className="actions">
             <button className="btn small" disabled={busy || i === 0} onClick={() => move(i, i - 1)}>
+              <Icon name="up" size={14} />
               위로
             </button>
             <button className="btn small" disabled={busy || i === songs.length - 1} onClick={() => move(i, i + 1)}>
+              <Icon name="down" size={14} />
               아래로
             </button>
             <button className="btn small danger" disabled={busy} onClick={() => confirmDelete(s.title) && void act(() => adminService.deleteSong(s), '삭제했어요.')}>
@@ -149,7 +156,7 @@ function Photos({ sunday, photos, reload }: { sunday: string; photos: Content['p
   const { busy, act, each, status } = useAction(reload);
   return (
     <section className="card">
-      <h2>사진</h2>
+      <CardTitle icon="image">사진</CardTitle>
       <Thumbs items={photos} disabled={busy} onDelete={(i) => void act(() => adminService.deletePhoto(photos[i]), '삭제했어요.')} />
       {status}
       <FilePicker
