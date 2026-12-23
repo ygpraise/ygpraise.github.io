@@ -5,8 +5,8 @@ export function contentSecurityPolicy(supabaseUrl: string) {
   return [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' https://fonts.googleapis.com",
-    'font-src https://fonts.gstatic.com',
+    "style-src 'self'",
+    "font-src 'self'",
     `img-src 'self' data: blob:${backend}`,
     `media-src 'self' blob:${backend}`,
     `connect-src 'self' blob:${backend}`,

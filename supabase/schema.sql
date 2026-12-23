@@ -55,6 +55,25 @@ create table if not exists public.intro_photos (
   created_at timestamptz not null default now()
 );
 
+-- 첸트 영상: 한 주에 여러 개. 유튜브 링크나 올린 파일 중 하나는 있어야 한다.
+create table if not exists public.chants (
+  id uuid primary key default gen_random_uuid(),
+  sunday date not null check (extract(dow from sunday) = 0),
+  title text not null check (length(title) between 1 and 100),
+  youtube_id text check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  video_path text,
+  created_at timestamptz not null default now(),
+  check (youtube_id is not null or video_path is not null)
+);
+
+-- 공지 이미지: 비공개 저장소(media)의 notice/ 폴더. 사진 한 장이 한 행이라 수정이 서로 덮어쓰지 않는다.
+create table if not exists public.notice_photos (
+  id uuid primary key default gen_random_uuid(),
+  notice_id uuid not null references public.notices (id) on delete cascade,
+  path text not null check (path like 'notice/%'),
+  created_at timestamptz not null default now()
+);
+
 -- 권한 확인 함수 ------------------------------------------------------------
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -146,7 +165,7 @@ create policy families_admin on public.families for all to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['weeks', 'songs', 'photos', 'notices', 'intro_photos'] loop
+  foreach t in array array['weeks', 'songs', 'photos', 'notices', 'intro_photos', 'chants', 'notice_photos'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
@@ -173,3 +192,35 @@ drop policy if exists media_write on storage.objects;
 create policy media_write on storage.objects for all to authenticated
   using (bucket_id = 'media' and public.is_admin())
   with check (bucket_id = 'media' and public.is_admin());
+
+-- 공개 인트로 사진 ------------------------------------------------------------
+-- 로그인 전 첫 화면에 보이는 사진만 따로 둔다. 주소를 아는 누구나 볼 수 있고, 올리기·삭제는 선생님만 한다.
+-- 예전의 비공개 인트로 사진(intro_photos)은 옮기지 않는다.
+create table if not exists public.intro_public (
+  id uuid primary key default gen_random_uuid(),
+  path text not null check (path ~ '^public/[0-9a-f-]+\.jpg$'),
+  position int not null default 1,
+  created_at timestamptz not null default now()
+);
+alter table public.intro_public enable row level security;
+revoke all on public.intro_public from anon, authenticated;
+grant select on public.intro_public to anon, authenticated;
+grant insert, update, delete on public.intro_public to authenticated;
+drop policy if exists intro_public_read on public.intro_public;
+create policy intro_public_read on public.intro_public for select to anon, authenticated using (true);
+drop policy if exists intro_public_write on public.intro_public;
+create policy intro_public_write on public.intro_public for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- 공개 버킷은 파일 주소로만 열린다. 목록 조회는 선생님만 가능하다.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('intro-public', 'intro-public', true, 5242880, array['image/jpeg'])
+on conflict (id) do update
+  set public = true,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists intro_public_files on storage.objects;
+create policy intro_public_files on storage.objects for all to authenticated
+  using (bucket_id = 'intro-public' and public.is_admin())
+  with check (bucket_id = 'intro-public' and public.is_admin());

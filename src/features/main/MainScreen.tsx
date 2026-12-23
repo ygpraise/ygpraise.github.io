@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { today, toSunday } from '../../domain/dates';
+import { today } from '../../domain/dates';
 import { isNewNotice } from '../../domain/notices';
 import type { Content, Song } from '../../domain/types';
-import { buildWeeks, featuredWeek } from '../../domain/weeks';
+import { buildWeeks } from '../../domain/weeks';
 import { usePlayer } from '../../player/PlayerContext';
 import { FullPlayer, KidMode, MiniPlayer } from '../../player/PlayerViews';
-import { DemoBadge, Empty, ErrorText, Heading, Icon } from '../../ui/components';
+import { DemoBadge, Empty, ErrorText, Heading } from '../../ui/components';
+import { Icon } from '../../ui/icons';
+import { Emblem } from '../brand/Emblem';
 import { Archive, type ArchiveView } from './Archive';
 import { NoticeCard } from './shared';
 import { WeekView } from './WeekView';
 
 const SEEN = 'praise:notice-seen';
-const TABS = ['이번 주', '전체 주차', '공지'] as const;
+const TABS = ['홈', '공지'] as const;
+const TAB_ICONS = { 홈: 'home', 공지: 'bell' } as const;
 
 interface Props {
   content: Content;
@@ -22,8 +25,8 @@ interface Props {
 
 export function MainScreen({ content, error, onReload, onLogout }: Props) {
   const player = usePlayer();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('이번 주');
-  const [view, setView] = useState<ArchiveView>('week');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('홈');
+  const [view, setView] = useState<ArchiveView>('calendar');
   const [opened, setOpened] = useState<string>();
   const [overlay, setOverlay] = useState<'player' | 'kid'>();
   const [seen, setSeen] = useState(() => localStorage.getItem(SEEN) ?? '');
@@ -37,7 +40,6 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
   useEffect(() => sync(content.songs), [sync, content.songs]);
 
   const weeks = useMemo(() => buildWeeks(content), [content]);
-  const featured = featuredWeek(weeks, today());
   const detail = weeks.find((w) => w.sunday === opened);
   const fresh = content.notices.filter((n) => isNewNotice(n, seen, today()));
 
@@ -60,7 +62,6 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
     setOpened(sunday);
     scrollTo(0, 0);
   };
-  const recent = featured && featured.sunday >= toSunday(today());
 
   return (
     <>
@@ -71,34 +72,35 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
               <Icon name="left" /> 뒤로
             </button>
           ) : (
-            <span className="brand">유치부 찬양반</span>
+            <span className="brand">
+              <Emblem size={30} />
+              유치부 찬양반
+            </span>
           )}
           <button className="link subtle" onClick={onLogout}>
+            <Icon name="logout" size={16} />
             로그아웃
           </button>
         </div>
         <ErrorText onRetry={onReload}>{error}</ErrorText>
         {detail ? (
           <WeekView week={detail} title="말씀과 찬양" onKid={startKid} showNotices />
-        ) : tab === '이번 주' ? (
+        ) : tab === '홈' ? (
           <>
             {fresh[0] && (
               <button className="banner" onClick={() => go('공지')}>
-                <span className="chip">새 공지</span>
-                <span className="ellipsis">{fresh[0].title}</span>
+                <span className="tile love">
+                  <Icon name="bell" size={20} />
+                </span>
+                <span className="grow">
+                  <span className="chip love">새 공지</span>
+                  <b className="ellipsis">{fresh[0].title}</b>
+                </span>
+                <Icon name="right" size={18} />
               </button>
             )}
-            {featured ? (
-              <WeekView week={featured} title={recent ? '이번 주 말씀과 찬양' : '지난 말씀과 찬양'} onKid={startKid} showNotices />
-            ) : (
-              <>
-                <Heading kicker="이번 주" title="말씀과 찬양" />
-                <Empty>아직 올라온 말씀과 찬양이 없어요.</Empty>
-              </>
-            )}
+            <Archive weeks={weeks} view={view} onView={setView} onOpen={open} onKid={startKid} />
           </>
-        ) : tab === '전체 주차' ? (
-          <Archive content={content} weeks={weeks} view={view} onView={setView} onOpen={open} />
         ) : (
           <>
             <Heading kicker="교사 공지" title="공지" />
@@ -112,9 +114,10 @@ export function MainScreen({ content, error, onReload, onLogout }: Props) {
       </main>
       <div className="dock">
         <MiniPlayer onOpen={() => setOverlay('player')} />
-        <nav>
+        <nav aria-label="주 메뉴">
           {TABS.map((t) => (
             <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => go(t)}>
+              <Icon name={TAB_ICONS[t]} />
               {t}
               {t === '공지' && fresh.length > 0 && tab !== '공지' && <i className="dot" aria-label="새 공지 있음" />}
             </button>

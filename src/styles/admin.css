@@ -1,0 +1,28 @@
+/* 선생님 관리 화면 */
+.admin { padding-bottom: calc(56px + var(--pad-bottom)); animation: rise 0.45s var(--spring); }
+.admin .topbar { padding: var(--space-2) var(--space-3); border: 2px solid var(--surface); border-radius: var(--radius-l); background: linear-gradient(115deg, var(--accent-soft), var(--love-soft)); box-shadow: var(--shadow-1); }
+.admin .topbar > span:last-child { display: flex; flex: none; }
+.segments.sticky { position: sticky; top: calc(var(--space-2) + var(--pad-top)); z-index: 3; box-shadow: 0 0 0 6px var(--bg); }
+.segments.sticky button { font-size: var(--text-xs); }
+.sticky-actions { position: sticky; bottom: calc(var(--space-3) + var(--pad-bottom)); z-index: 1; }
+.sticky-actions .btn { box-shadow: var(--shadow-2); }
+.sticky-actions .btn:disabled { opacity: 1; filter: grayscale(0.6); }
+.dropzone { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); margin-top: var(--space-4); padding: var(--space-6) var(--space-4); border: 2px dashed color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius-l); background: var(--primary-soft); text-align: center; cursor: pointer; }
+.dropzone b { font-size: var(--text-s); }
+.dropzone .tile { background: var(--surface); }
+.dropzone .hint { color: var(--mute); font-size: var(--text-xs); }
+.dropzone input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.dropzone:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.item { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.progress progress, .usage { width: 100%; height: 10px; overflow: hidden; border: 0; border-radius: var(--radius-full); background: var(--surface-2); accent-color: var(--primary); appearance: none; }
+progress::-webkit-progress-bar { background: var(--surface-2); }
+progress::-webkit-progress-value { border-radius: var(--radius-full); background: var(--primary); }
+progress::-moz-progress-bar { background: var(--primary); }
+.family-code { margin: var(--space-2) 0; font-size: var(--text-xl); font-weight: 800; letter-spacing: 0.08em; }
+.revoked { opacity: 0.6; }
+.move { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); margin-top: var(--space-1); }
+.move .btn { min-width: 0; padding: 0; }
+.info.warn { background: var(--love-soft); font-weight: 700; }
+.card > label:first-child { margin-top: 0; }
+textarea + .grid { margin: var(--space-3) 0; }

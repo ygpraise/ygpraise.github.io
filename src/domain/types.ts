@@ -6,6 +6,15 @@ export interface Sermon {
   created_at: string;
   url?: string;
 }
+export interface Chant {
+  id: string;
+  sunday: string;
+  title: string;
+  youtube_id: string | null;
+  video_path: string | null;
+  created_at: string;
+  url?: string;
+}
 export interface Song {
   id: string;
   sunday: string;
@@ -29,10 +38,19 @@ export interface Notice {
   title: string;
   body: string;
   created_at: string;
+  photos?: NoticePhoto[];
+}
+export interface NoticePhoto {
+  id: string;
+  notice_id: string;
+  path: string;
+  created_at: string;
+  url?: string;
 }
 export interface IntroPhoto {
   id: string;
   path: string;
+  position: number;
   created_at: string;
   url?: string;
 }
@@ -44,6 +62,10 @@ export interface Family {
   created_at: string;
 }
 export interface Content {
+  chants: Chant[];
+  /** 서버에 아직 첸트 테이블이 없다 (schema.sql 재실행 필요) */
+  chantsMissing?: boolean;
+  noticeImagesMissing?: boolean;
   sermons: Sermon[];
   songs: Song[];
   photos: Photo[];

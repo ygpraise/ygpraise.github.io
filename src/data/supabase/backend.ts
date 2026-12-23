@@ -1,12 +1,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { primaryKey, type Backend, type Role } from '../backend';
+import { isPublicFile, PUBLIC_FOLDER } from '../publicFiles';
 import { rememberStorage } from './rememberStorage';
 import { xhrUpload } from './upload';
 import { createUrlCache } from './urlCache';
 
 const BUCKET = 'media';
+const PUBLIC_BUCKET = 'intro-public';
+const bucketOf = (path: string) => (isPublicFile(path) ? PUBLIC_BUCKET : BUCKET);
 const PAGE = 1000;
-const FOLDERS = ['video', 'song', 'photo', 'intro'];
+const FOLDERS = ['video', 'chant', 'song', 'photo', 'intro', 'notice', PUBLIC_FOLDER];
 const URL_SECONDS = 3600;
 
 const timedFetch: typeof fetch = (input, init) =>
@@ -112,23 +115,30 @@ export function createSupabaseBackend(url: string, key: string, adminEmail: stri
       const token = check(await admin.auth.getSession()).session?.access_token;
       if (!token) throw new Error('다시 로그인해 주세요.');
       await xhrUpload(
-        `${url.replace(/\/$/, '')}/storage/v1/object/${BUCKET}/${path}`,
+        `${url.replace(/\/$/, '')}/storage/v1/object/${bucketOf(path)}/${path}`,
         { authorization: `Bearer ${token}`, apikey: key, 'cache-control': 'max-age=3600' },
         file,
         onProgress,
       );
     },
     async removeFiles(paths) {
-      check(await admin.storage.from(BUCKET).remove(paths));
+      for (const bucket of [BUCKET, PUBLIC_BUCKET]) {
+        const own = paths.filter((p) => bucketOf(p) === bucket);
+        if (own.length) check(await admin.storage.from(bucket).remove(own));
+      }
       caches.parent.forget(paths);
       caches.admin.forget(paths);
     },
-    urls: (role, paths, fresh) => caches[role].get(paths, fresh),
+    async urls(role, paths, fresh) {
+      // 공개 파일은 서명 없이 고정 주소를 쓴다
+      const open = paths.filter(isPublicFile).map((p) => [p, clients[role].storage.from(PUBLIC_BUCKET).getPublicUrl(p).data.publicUrl]);
+      return { ...Object.fromEntries(open), ...(await caches[role].get(paths.filter((p) => !isPublicFile(p)), fresh)) };
+    },
     async listFiles() {
       const files = [];
       for (const folder of FOLDERS) {
         for (let offset = 0; ; ) {
-          const page = check(await admin.storage.from(BUCKET).list(folder, { limit: PAGE, offset })) ?? [];
+          const page = check(await admin.storage.from(bucketOf(`${folder}/`)).list(folder, { limit: PAGE, offset })) ?? [];
           if (!page.length) break;
           offset += page.length;
           for (const f of page)

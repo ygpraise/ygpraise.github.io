@@ -58,6 +58,9 @@ function sampleDb(day: string): Db {
     photos: [],
     notices: [],
     intro_photos: [],
+    intro_public: [],
+    chants: [],
+    notice_photos: [],
   };
   const notices = [
     ['주일 부모 모임 안내', '예배 후 교육관에서 20분간 모임이 있습니다.'],
@@ -83,7 +86,7 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
   const { local, session, blobs } = stores;
   const read = (): Db => {
     const saved = local.getItem(DB);
-    if (saved) return JSON.parse(saved);
+    if (saved) return { intro_public: [], chants: [], notice_photos: [], ...JSON.parse(saved) }; // 이 표가 없던 때 저장한 데이터도 그대로 쓴다
     const db = sampleDb(today());
     local.setItem(DB, JSON.stringify(db));
     return db;
@@ -158,9 +161,9 @@ export function createDemoBackend(stores: Stores, localIntro?: () => Promise<str
     },
     async insert(table, row) {
       write((db) => {
-        if (table === 'families' && db.families.some((f) => f.code === row.code))
+        if (table === 'families' && db.families.some((f) => f.code === (row as Row).code))
           throw Object.assign(new Error('duplicate code'), { code: '23505' });
-        db[table].push({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ...row });
+        for (const r of [row].flat()) db[table].push({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ...r });
       });
     },
     async upsert(table, row) {

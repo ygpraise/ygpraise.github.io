@@ -1,10 +1,12 @@
 import { ADMIN_CODE_LENGTH, generateCode, isCode, normalizeCode } from '../domain/codes';
-import { isRejected } from '../domain/errors';
+import { isMissingTable, isRejected } from '../domain/errors';
 import { parseDay } from '../domain/dates';
+import { reorder } from '../domain/order';
 import { extensionOf, mimeOf, validateFile, type FileKind } from '../domain/files';
-import type { Content, Family, IntroPhoto, Notice, Photo, Sermon, Song } from '../domain/types';
+import type { Chant, Content, Family, IntroPhoto, Notice, NoticePhoto, Photo, Sermon, Song } from '../domain/types';
 import { parseYouTubeId } from '../domain/youtube';
 import type { Backend, Progress, Role } from './backend';
+import { PUBLIC_FOLDER } from './publicFiles';
 
 /** 방금 올라와 아직 DB에 기록 중일 수 있는 파일은 정리하지 않는다 */
 const ORPHAN_MIN_AGE_MS = 60 * 60_000;
@@ -15,14 +17,30 @@ async function withUrls<T extends { path?: string }>(backend: Backend, role: Rol
 }
 
 async function loadContent(backend: Backend, role: Role): Promise<Content> {
-  const [weeks, songs, photos, notices] = await Promise.all([
+  const missing = new Set<string>();
+  /** 새 SQL을 실행하기 전에도 나머지 자료는 보여준다 */
+  const optional = <T,>(table: 'chants' | 'notice_photos') =>
+    backend.select<T>(role, table).catch((error) => {
+      if (!isMissingTable(error)) throw error;
+      missing.add(table);
+      return [] as T[];
+    });
+  const [chants, noticeRows, weeks, songs, photos, notices] = await Promise.all([
+    optional<Chant>('chants'),
+    optional<NoticePhoto>('notice_photos'),
     backend.select<Sermon>(role, 'weeks'),
     backend.select<Song>(role, 'songs'),
     backend.select<Photo>(role, 'photos'),
     backend.select<Notice>(role, 'notices'),
   ]);
-  const videos = await backend.urls(role, weeks.flatMap((w) => w.video_path ?? []));
+  const videos = await backend.urls(role, [...weeks, ...chants].flatMap((w) => w.video_path ?? []));
+  const noticePhotos = await withUrls(backend, role, [...noticeRows].sort((a, b) => a.created_at.localeCompare(b.created_at)));
   return {
+    chantsMissing: missing.has('chants'),
+    noticeImagesMissing: missing.has('notice_photos'),
+    chants: [...chants]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((c) => ({ ...c, url: c.video_path ? videos[c.video_path] : undefined })),
     sermons: weeks.map((w) => ({ ...w, url: w.video_path ? videos[w.video_path] : undefined })),
     // DB가 돌려주는 순서(id)는 의미가 없으므로 여기서 정렬한다
     songs: await withUrls(
@@ -31,13 +49,15 @@ async function loadContent(backend: Backend, role: Role): Promise<Content> {
       [...songs].sort((a, b) => b.sunday.localeCompare(a.sunday) || a.position - b.position || a.created_at.localeCompare(b.created_at)),
     ),
     photos: await withUrls(backend, role, [...photos].sort((a, b) => a.created_at.localeCompare(b.created_at))),
-    notices: [...notices].sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at)),
+    notices: [...notices]
+      .sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at))
+      .map((n) => ({ ...n, photos: noticePhotos.filter((p) => p.notice_id === n.id) })),
   };
 }
 
 async function listIntro(backend: Backend, role: Role) {
-  const rows = await backend.select<IntroPhoto>(role, 'intro_photos');
-  return withUrls(backend, role, [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at)));
+  const rows = await backend.select<IntroPhoto>(role, 'intro_public');
+  return withUrls(backend, role, [...rows].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)));
 }
 
 export function createParent(backend: Backend) {
@@ -86,7 +106,7 @@ export function createAdmin(backend: Backend) {
       throw error;
     }
   }
-  async function remove(table: 'weeks' | 'songs' | 'photos' | 'intro_photos', id: string, path?: string | null) {
+  async function remove(table: 'weeks' | 'chants' | 'songs' | 'photos' | 'intro_public' | 'notice_photos', id: string, path?: string | null) {
     await backend.delete(table, id);
     if (path) await discard(path);
   }
@@ -94,17 +114,38 @@ export function createAdmin(backend: Backend) {
   const currentSermon = async (sunday: string) =>
     (await backend.select<Sermon>('admin', 'weeks')).find((w) => w.sunday === sunday);
 
+  const noticePhotos = async (noticeId: string) =>
+    (await backend.select<NoticePhoto>('admin', 'notice_photos')).filter((p) => p.notice_id === noticeId);
+  async function removeNoticePhotos(rows: NoticePhoto[]) {
+    for (const row of rows) await remove('notice_photos', row.id, row.path);
+  }
+  /** 모두 올라가거나 하나도 남지 않는다 */
+  async function uploadAll(folder: string, blobs: Blob[], onProgress?: Progress) {
+    const paths: string[] = [];
+    try {
+      for (const [i, blob] of blobs.entries())
+        paths.push(await upload(folder, blob, 'image', onProgress && ((ratio) => onProgress((i + ratio) / blobs.length))));
+    } catch (error) {
+      for (const path of paths) await discard(path);
+      throw error;
+    }
+    return paths;
+  }
+
   async function storageUsage(now = Date.now()) {
     if (!(await backend.admin.restore())) throw new Error('관리자 권한이 없어요. 다시 로그인해 주세요.');
     // 파일 목록을 먼저 읽어야 그 뒤에 추가된 행의 파일을 지우지 않는다
     const files = await backend.listFiles();
-    const [weeks, songs, photos, intro] = await Promise.all([
+    const [weeks, chants, songs, photos, noticeImages, privateIntro, intro] = await Promise.all([
       backend.select<Sermon>('admin', 'weeks'),
+      backend.select<Chant>('admin', 'chants'),
       backend.select<Song>('admin', 'songs'),
       backend.select<Photo>('admin', 'photos'),
-      backend.select<IntroPhoto>('admin', 'intro_photos'),
+      backend.select<NoticePhoto>('admin', 'notice_photos'),
+      backend.select<IntroPhoto>('admin', 'intro_photos'), // 예전 비공개 인트로 사진은 지우지 않는다
+      backend.select<IntroPhoto>('admin', 'intro_public'),
     ]);
-    const used = new Set([...weeks.map((w) => w.video_path), ...[...songs, ...photos, ...intro].map((r) => r.path)]);
+    const used = new Set([...[...weeks, ...chants].map((w) => w.video_path), ...[...songs, ...photos, ...noticeImages, ...privateIntro, ...intro].map((r) => r.path)]);
     const old = (created: string) => now - Date.parse(created) > ORPHAN_MIN_AGE_MS;
     return {
       bytes: files.reduce((sum, f) => sum + f.size, 0),
@@ -112,7 +153,7 @@ export function createAdmin(backend: Backend) {
     };
   }
 
-  async function addImage(table: 'photos' | 'intro_photos', folder: string, blob: Blob, row: object, onProgress?: Progress) {
+  async function addImage(table: 'photos' | 'intro_public', folder: string, blob: Blob, row: object, onProgress?: Progress) {
     const path = await upload(folder, blob, 'image', onProgress);
     await uploadThen(path, () => backend.insert(table, { ...row, path }));
   }
@@ -176,6 +217,21 @@ export function createAdmin(backend: Backend) {
       await remove('weeks', sunday, (await currentSermon(sunday))?.video_path);
     },
 
+    /** 첸트는 추가와 삭제만 한다. 올린 파일이 있으면 링크보다 우선한다. */
+    async addChant(input: { sunday: string; title: string; youtube?: string; file?: File }, onProgress?: Progress) {
+      const sunday = sundayOnly(input.sunday);
+      const title = required(input.title, '첸트 제목을 입력해 주세요.');
+      const youtube_id = input.file ? null : parseYouTubeId(input.youtube?.trim() ?? '');
+      if (!input.file && !youtube_id) throw new Error('유튜브 링크를 확인하거나 영상 파일을 골라 주세요.');
+      const video_path = input.file ? await upload('chant', input.file, 'video', onProgress) : null;
+      const save = () => backend.insert('chants', { sunday, title, youtube_id, video_path });
+      if (video_path) await uploadThen(video_path, save);
+      else await save();
+    },
+    renameChant: async (id: string, title: string) =>
+      backend.update('chants', id, { title: required(title, '첸트 제목을 입력해 주세요.') }),
+    deleteChant: (c: Chant) => remove('chants', c.id, c.video_path),
+
     async addSong(sunday: string, title: string, file: File, duration: number, position: number, onProgress?: Progress) {
       sundayOnly(sunday);
       const name = required(title, '곡 제목을 입력해 주세요.');
@@ -193,15 +249,40 @@ export function createAdmin(backend: Backend) {
       addImage('photos', 'photo', blob, { sunday: sundayOnly(sunday) }, onProgress),
     deletePhoto: (p: Photo) => remove('photos', p.id, p.path),
 
-    async saveNotice(input: { id?: string; day: string; title: string; body: string }) {
+    /**
+     * 이미지는 추가할 파일(added)과 뺄 경로(removed)만 받는다. 화면이 열린 뒤 다른 곳에서 바뀐 이미지는 건드리지 않는다.
+     * 새 공지는 newId를 주면 실패 후 다시 저장해도 하나만 생긴다.
+     */
+    async saveNotice(input: { id?: string; newId?: string; day: string; title: string; body: string; added?: Blob[]; removed?: string[] }, onProgress?: Progress) {
       const row = {
         day: required(input.day, '날짜를 골라 주세요.'),
         title: required(input.title, '공지 제목을 입력해 주세요.'),
         body: input.body.trim(),
       };
-      await (input.id ? backend.update('notices', input.id, row) : backend.insert('notices', row));
+      const { added = [], removed = [] } = input;
+      const id = input.id ?? input.newId ?? crypto.randomUUID();
+      // 올리기 전에 확인: 표가 없거나 이미 삭제된 공지면 파일을 만들지 않는다
+      const current = added.length || removed.length ? await noticePhotos(id) : [];
+      if (input.id && added.length && !(await backend.select<Notice>('admin', 'notices')).some((n) => n.id === id))
+        throw new Error('이미 삭제된 항목이에요.');
+      const paths = await uploadAll('notice', added, onProgress);
+      try {
+        await (input.id ? backend.update('notices', id, row) : backend.upsert('notices', { id, ...row }));
+        if (paths.length) await backend.insert('notice_photos', paths.map((path) => ({ notice_id: id, path })));
+      } catch (error) {
+        if (isRejected(error)) for (const path of paths) await discard(path);
+        throw error;
+      }
+      await removeNoticePhotos(current.filter((p) => removed.includes(p.path)));
     },
-    deleteNotice: (id: string) => backend.delete('notices', id),
+    async deleteNotice(id: string) {
+      const rows = await noticePhotos(id).catch((error) => {
+        if (!isMissingTable(error)) throw error;
+        return [];
+      });
+      await backend.delete('notices', id);
+      await removeNoticePhotos(rows);
+    },
 
     storageUsage,
     async cleanStorage(now?: number) {
@@ -211,8 +292,14 @@ export function createAdmin(backend: Backend) {
     },
 
     listIntro: () => listIntro(backend, 'admin'),
-    addIntro: (blob: Blob, onProgress?: Progress) => addImage('intro_photos', 'intro', blob, {}, onProgress),
-    deleteIntro: (p: IntroPhoto) => remove('intro_photos', p.id, p.path),
+    async addIntro(blob: Blob, onProgress?: Progress) {
+      const position = (await listIntro(backend, 'admin')).reduce((max, p) => Math.max(max, p.position), 0) + 1;
+      await addImage('intro_public', PUBLIC_FOLDER, blob, { position }, onProgress);
+    },
+    async moveIntro(photos: IntroPhoto[], from: number, to: number) {
+      for (const { id, position } of reorder(photos, from, to)) await backend.update('intro_public', id, { position });
+    },
+    deleteIntro: (p: IntroPhoto) => remove('intro_public', p.id, p.path),
   };
 }
 

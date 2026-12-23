@@ -1,41 +1,36 @@
 import { useState } from 'react';
-import { dayLabel, monthLabel, parseDay, today, toSunday, weekLabel, ymd } from '../../domain/dates';
-import type { Content } from '../../domain/types';
-import { dayEntries, monthSummaries, weekSummary, type Entry, type MonthSummary, type Week } from '../../domain/weeks';
-import { Empty, Heading, Icon } from '../../ui/components';
-import { NoticeCard, PhotoGrid, SongList, VideoCard } from './shared';
+import { monthLabel, today, toSunday, weekLabel } from '../../domain/dates';
+import type { Song } from '../../domain/types';
+import { monthSummaries, weekSummary, type MonthSummary, type Week } from '../../domain/weeks';
+import { CardTitle, Empty, Segments } from '../../ui/components';
+import { Icon } from '../../ui/icons';
+import { CalendarView } from './CalendarView';
+import { NoticeCard, PhotoGrid, SongList } from './shared';
 
-export type ArchiveView = 'day' | 'week' | 'month';
+export type ArchiveView = 'calendar' | 'week' | 'month';
 const VIEWS: [ArchiveView, string][] = [
-  ['day', '일별'],
+  ['calendar', '달력'],
   ['week', '주차별'],
   ['month', '월별'],
 ];
 
 interface Props {
-  content: Content;
   weeks: Week[];
   view: ArchiveView;
   onView: (view: ArchiveView) => void;
   onOpen: (sunday: string) => void;
+  onKid: (songs: Song[]) => void;
 }
 
-export function Archive({ content, weeks, view, onView, onOpen }: Props) {
-  const empty = !weeks.length;
+/** 홈: 달력(기본) · 주차별 · 월별 */
+export function Archive({ weeks, view, onView, onOpen, onKid }: Props) {
   return (
     <>
-      <Heading kicker="모아보기" title="전체 주차" />
-      <div className="segments" role="tablist">
-        {VIEWS.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} onClick={() => onView(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {empty ? (
+      <Segments items={VIEWS} value={view} onChange={onView} />
+      {view === 'calendar' ? (
+        <CalendarView weeks={weeks} onKid={onKid} />
+      ) : !weeks.length ? (
         <Empty>아직 올라온 자료가 없어요.</Empty>
-      ) : view === 'day' ? (
-        <DayView content={content} />
       ) : view === 'week' ? (
         <WeekList weeks={weeks} onOpen={onOpen} />
       ) : (
@@ -51,11 +46,15 @@ function WeekCards({ weeks, onOpen }: { weeks: Week[]; onOpen: Props['onOpen'] }
     <>
       {weeks.map((w) => (
         <button key={w.sunday} className={`card week-card ${w.sunday === current ? 'current' : ''}`} onClick={() => onOpen(w.sunday)}>
-          <span>
+          <span className="date-tile" aria-hidden="true">
+            <small>{Number(w.sunday.slice(5, 7))}월</small>
+            {Number(w.sunday.slice(8))}
+          </span>
+          <span className="grow">
             <b>{weekLabel(w.sunday)}</b>
             <span className="mute">{weekSummary(w)}</span>
           </span>
-          {w.sunday === current ? <span className="chip blue">이번 주</span> : <Icon name="right" />}
+          {w.sunday === current ? <span className="chip primary">이번 주</span> : <Icon name="right" size={18} />}
         </button>
       ))}
     </>
@@ -92,10 +91,14 @@ function MonthView({ months, onOpen }: { months: MonthSummary[]; onOpen: Props['
         return (
           <section key={m.month}>
             <button className="card week-card" aria-expanded={open === m.month} onClick={() => setOpen(open === m.month ? '' : m.month)}>
-              <span>
+              <span className="date-tile month" aria-hidden="true">
+                {Number(m.month.slice(5))}
+                <small>월</small>
+              </span>
+              <span className="grow">
                 <b>{monthLabel(m.month)}</b>
                 <span className="mute">
-                  말씀 {m.sermons} · 찬양 {m.songs} · 사진 {m.photos} · 공지 {m.notices}
+                  말씀 {m.sermons} · 첸트 {m.chants} · 찬양 {m.songs} · 사진 {m.photos} · 공지 {m.notices}
                 </span>
               </span>
               <span className={open === m.month ? 'turn down' : 'turn'}>
@@ -108,13 +111,13 @@ function MonthView({ months, onOpen }: { months: MonthSummary[]; onOpen: Props['
                 <WeekCards weeks={m.weeks} onOpen={onOpen} />
                 {songs.length > 0 && (
                   <section className="card">
-                    <b>이 달의 찬양</b>
+                    <CardTitle icon="note">이 달의 찬양</CardTitle>
                     <SongList songs={songs} />
                   </section>
                 )}
                 {photos.length > 0 && (
                   <section className="card">
-                    <b>이 달의 사진</b>
+                    <CardTitle icon="image">이 달의 사진</CardTitle>
                     <PhotoGrid photos={photos} />
                   </section>
                 )}
@@ -126,85 +129,6 @@ function MonthView({ months, onOpen }: { months: MonthSummary[]; onOpen: Props['
           </section>
         );
       })}
-    </>
-  );
-}
-
-function DayView({ content }: { content: Content }) {
-  const days = dayEntries(content);
-  const latest = Object.keys(days).sort().pop() ?? today();
-  const [selected, setSelected] = useState(latest);
-  const [month, setMonth] = useState(latest.slice(0, 7));
-  const first = parseDay(`${month}-01`);
-  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const shift = (n: number) => setMonth(ymd(new Date(first.getFullYear(), first.getMonth() + n, 1)).slice(0, 7));
-
-  return (
-    <>
-      <div className="between">
-        <button className="round ghost" onClick={() => shift(-1)} aria-label="이전 달">
-          <Icon name="left" />
-        </button>
-        <b>{monthLabel(month)}</b>
-        <button className="round ghost" onClick={() => shift(1)} aria-label="다음 달">
-          <Icon name="right" />
-        </button>
-      </div>
-      <div className="calendar">
-        {[...'일월화수목금토'].map((d) => (
-          <span key={d} className="mute">
-            {d}
-          </span>
-        ))}
-        {Array.from({ length: first.getDay() }, (_, i) => (
-          <span key={`blank${i}`} />
-        ))}
-        {Array.from({ length }, (_, i) => {
-          const day = `${month}-${String(i + 1).padStart(2, '0')}`;
-          return days[day] ? (
-            <button key={day} className="has" aria-pressed={day === selected} aria-label={dayLabel(day)} onClick={() => setSelected(day)}>
-              {i + 1}
-            </button>
-          ) : (
-            <span key={day}>{i + 1}</span>
-          );
-        })}
-      </div>
-      {days[selected] && selected.startsWith(month) ? (
-        <DayDetail key={selected} day={selected} entries={days[selected]} />
-      ) : (
-        <p className="mute center">표시된 날짜를 누르면 그날 올라온 자료가 보여요.</p>
-      )}
-    </>
-  );
-}
-
-function DayDetail({ day, entries }: { day: string; entries: Entry[] }) {
-  const of = <K extends Entry['kind']>(kind: K) =>
-    entries.filter((e): e is Extract<Entry, { kind: K }> => e.kind === kind).map((e) => e.item as Extract<Entry, { kind: K }>['item']);
-  const songs = of('song');
-  const photos = of('photo');
-  return (
-    <>
-      <h2>{dayLabel(day)}에 올라온 자료</h2>
-      {of('notice').map((n) => (
-        <NoticeCard key={n.id} notice={n} />
-      ))}
-      {of('sermon').map((s) => (
-        <VideoCard key={s.sunday} sermon={s} />
-      ))}
-      {songs.length > 0 && (
-        <section className="card">
-          <b>찬양 {songs.length}곡</b>
-          <SongList songs={songs} />
-        </section>
-      )}
-      {photos.length > 0 && (
-        <section className="card">
-          <b>사진 {photos.length}장</b>
-          <PhotoGrid photos={photos} />
-        </section>
-      )}
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { parentService } from '../../data';
+import { adminService, parentService } from '../../data';
 import { toMessage } from '../../domain/errors';
 import { PlayerProvider } from '../../player/PlayerContext';
-import { ErrorText, Loading } from '../../ui/components';
+import { ErrorText, Loading, Splash } from '../../ui/components';
 import { useLoad } from '../../ui/hooks';
 import { Intro } from '../intro/Intro';
-import { CodeScreen } from '../login/CodeScreen';
+import { Gate } from '../login/Gate';
 import { MainScreen } from './MainScreen';
 
 type Phase = 'checking' | 'login' | 'member' | 'failed';
@@ -14,11 +14,21 @@ const ENDED = '코드 사용이 중지됐거나 로그인이 끝났어요. 다�
 
 export function ParentApp() {
   const [phase, setPhase] = useState<Phase>('checking');
+  // 방금 코드를 넣은 사람은 로그인 전에 이미 인트로를 봤다
+  const [entered, setEntered] = useState(false);
   const [message, setMessage] = useState('');
+  const [teacher, setTeacher] = useState(false);
   const check = useCallback(() => {
     setPhase('checking');
     parentService.restore().then(
-      (ok) => setPhase(ok ? 'member' : 'login'),
+      async (ok) => {
+        if (ok) return setPhase('member');
+        const signedIn = await adminService.restore().catch(() => false);
+        // 주소 없이 앱을 연 선생님은 바로 관리 화면으로
+        if (signedIn && !location.hash) return location.replace('#/admin');
+        setTeacher(signedIn);
+        setPhase('login');
+      },
       (e) => {
         setMessage(toMessage(e));
         setPhase('failed');
@@ -32,20 +42,31 @@ export function ParentApp() {
     setPhase('login');
   }, []);
 
-  if (phase === 'checking') return <Loading />;
+  if (phase === 'checking') return <Splash />;
   if (phase === 'failed')
     return (
       <main className="screen">
         <ErrorText onRetry={check}>{message}</ErrorText>
       </main>
     );
-  if (phase === 'login') return <CodeScreen notice={message} onDone={() => setPhase('member')} />;
-  return <Member onLeave={leave} />;
+  if (phase === 'login')
+    return (
+      <Gate
+        notice={message}
+        other={teacher ? { href: '#/admin', label: '선생님 화면으로' } : undefined}
+        onDone={(kind) => {
+          if (kind === 'teacher') return void (location.hash = '#/admin');
+          setEntered(true);
+          setPhase('member');
+        }}
+      />
+    );
+  return <Member showIntro={!entered} onLeave={leave} />;
 }
 
-/** 인트로를 보여주는 동안 뒤에서 자료를 불러온다 */
-function Member({ onLeave }: { onLeave: (notice?: string) => void }) {
-  const [intro, setIntro] = useState(true);
+/** 인트로를 보여주는 동안에도 뒤에서 자료를 불러온다 */
+function Member({ showIntro, onLeave }: { showIntro: boolean; onLeave: (notice?: string) => void }) {
+  const [intro, setIntro] = useState(showIntro);
   const { data, error, reload } = useLoad(parentService.loadContent);
   const done = useCallback(() => setIntro(false), []);
 
@@ -77,7 +98,9 @@ function Member({ onLeave }: { onLeave: (notice?: string) => void }) {
         </button>
       </main>
     ) : (
-      <Loading />
+      <main className="screen">
+        <Loading />
+      </main>
     );
   return (
     <PlayerProvider>
